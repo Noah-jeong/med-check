@@ -114,7 +114,7 @@ textarea.field { resize: vertical; min-height: 130px; margin-top: 8px; }
 .timerow .tv { font-size: 1.5rem; margin-left: auto; margin-right: 12px; }
 .timerow .tbtn { flex: 1; align-self: stretch; display: flex; align-items: center; justify-content: space-between; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .timerow .tbtn .tv { margin-left: auto; }
-[data-med] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+[data-med], [data-med] * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } /* iPhone은 안쪽 글자까지 따로 꺼야 길게 눌러도 글자 선택이 안 뜸 */
 #mmenu { position: fixed; inset: 0; z-index: 31; display: grid; place-items: center; background: rgba(0,0,0,.55); }
 #mmenu .mpanel { width: min(86vw, 380px); background: var(--card); border-radius: 32px; padding: 22px 18px 18px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
 #mmenu h3 { margin: 0 0 16px 10px; }
@@ -547,6 +547,7 @@ document.addEventListener('pointerdown', e => {
 });
 document.addEventListener('pointermove', e => { if (lpTimer && Math.hypot(e.clientX - lpXY[0], e.clientY - lpXY[1]) > 10) lpCancel(); });
 ['pointerup', 'pointercancel', 'scroll'].forEach(n => document.addEventListener(n, lpCancel, true));
+document.addEventListener('selectstart', e => { if (e.target.closest && e.target.closest('[data-med]')) e.preventDefault(); });
 document.addEventListener('contextmenu', e => { const c = e.target.closest('[data-med]'); if (c) { e.preventDefault(); lpCancel(); openMenu(c.dataset.med); } }); // PC 오른쪽 클릭
 document.addEventListener('pointerdown', () => { lpSwallow = false; }, true); // 새로 누르면 막기 해제
 document.addEventListener('click', e => { if (lpSwallow && !e.target.closest('#mmenu')) { lpSwallow = false; e.stopPropagation(); e.preventDefault(); } }, true); // 길게 누른 뒤 손을 뗄 때 칩이 눌리지 않게
