@@ -192,6 +192,15 @@ textarea.field { resize: vertical; min-height: 130px; margin-top: 8px; }
   </div>
 </section>
 
+<section class="screen" id="s-wait" hidden>
+  <div class="gate">
+    <h1>승인을 기다리는 중이에요</h1>
+    <p class="muted" style="margin:0 0 22px">관리자가 승인하면 쓸 수 있어요. 승인되면 아래 "다시 확인"을 눌러 주세요.</p>
+    <div class="btns"><button class="btn" id="waitchk" style="flex:1">다시 확인</button><button class="btn ghost" id="waitout" style="flex:1">로그아웃</button></div>
+    <p class="note" id="waitmsg" role="status"></p>
+  </div>
+</section>
+
 <section class="screen" id="s-home" hidden>
   <div class="head" style="margin-top:14px">
     <div><div class="hello" id="hHello"></div><h1 id="hDate"></h1><div class="muted" id="hSub"></div></div>
@@ -239,6 +248,10 @@ textarea.field { resize: vertical; min-height: 130px; margin-top: 8px; }
     <textarea id="bk" class="field" rows="3" aria-label="백업 내용" placeholder="복원할 때 여기에 붙여넣기"></textarea>
     <div class="btns" style="margin-top:8px"><button class="btn" id="bkcopy">백업 복사</button><button class="btn" id="bkshare" hidden>공유(카톡·드라이브)</button><button class="btn ghost" id="bkrestore">붙여넣은 내용으로 복원</button></div>
     <p class="note" id="bkmsg" role="status" style="margin-bottom:0"></p>
+  </div>
+  <div id="adminbox" class="list acct" style="margin-top:18px" hidden>
+    <div class="medname">가입 승인</div>
+    <div id="adminList"></div>
   </div>
   <div id="pushbox" class="list acct" style="margin-top:18px" hidden>
     <div class="medname">앱을 닫아도 알림 받기</div>
@@ -362,8 +375,8 @@ const slotText = m => m.type === 'cycle' ? (m.every === 1 ? '매일' : m.every +
 // ===== 화면 =====
 let screen = 'load', recView = new Date(), recSel = today(), statView = new Date(), draft = null, nickFromSet = false;
 recView.setDate(1); statView.setDate(1);
-const SCREENS = ['load', 'login', 'nick', 'home', 'rec', 'stats', 'set', 'order', 'edit'];
-const NO_TABS = ['load', 'login', 'nick', 'order', 'edit'];
+const SCREENS = ['load', 'login', 'nick', 'wait', 'home', 'rec', 'stats', 'set', 'order', 'edit'];
+const NO_TABS = ['load', 'login', 'nick', 'wait', 'order', 'edit'];
 function go(name) {
   screen = name; closeTime(); closeMenu();
   SCREENS.forEach(s => { $('s-' + s).hidden = s !== name; });
@@ -439,7 +452,7 @@ function renderSet() {
   $('nickVal').textContent = nickname() || '정하기';
   document.querySelectorAll('#themeSeg button').forEach(b => b.classList.toggle('on', b.dataset.theme === set.theme));
   $('acctWrap').hidden = !sb;
-  pushUI();
+  pushUI(); loadAdmin();
   $('ver').textContent = '화면 버전 ' + APP_VER;
   $('alarmNote').textContent = LN ? '안드로이드 앱: 앱을 닫아도 정시에 알림이 와요.' : '앱을 열어 둔 동안은 알려 줘요. 닫은 뒤에도 받으려면 위 "앱을 닫아도 알림 받기"를 켜세요(로그인 필요).';
 }
@@ -601,6 +614,7 @@ document.addEventListener('click', e => {
     case 'sprev': statView.setMonth(statView.getMonth() - 1); renderStats(); break;
     case 'snext': statView.setMonth(statView.getMonth() + 1); renderStats(); break;
     case 'nick': nickFromSet = true; $('nickin').value = nickname(); $('nickBack').hidden = false; go('nick'); break;
+    case 'approve': { a.disabled = true; sb.rpc('set_approval', { uid: id, ok: a.dataset.ok === '1' }).then(r => { if (r.error) say('승인하지 못했어요. (' + errText(r.error) + ')'); loadAdmin(); }); break; }
     case 'nickback': nickFromSet = false; go('set'); break;
     case 'up': case 'down': { const L = sorted(), i = L.findIndex(m => m.id === id), j = i + (a.dataset.act === 'up' ? -1 : 1);
       if (j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; L.forEach((m, n) => { m.order = n; }); save(); renderOrder(); break; }
@@ -644,7 +658,7 @@ function checkLate() {
 // shortcut: 이미 먹은 날에도 알림은 옴. 주기 약은 앞으로 21번만 예약하니 앱을 3주 넘게 안 열면 멈춤.
 const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
 // ===== 앱을 닫아도 오는 알림 (웹 푸시: 아이폰 홈 화면 앱, 크롬 등) =====
-const APP_VER = '14'; // sw.js의 캐시 번호와 같이 올림. 폰이 어느 화면을 쓰는지 확인하는 용도
+const APP_VER = '15'; // sw.js의 캐시 번호와 같이 올림. 폰이 어느 화면을 쓰는지 확인하는 용도
 let pushActive = false; // 이 기기가 푸시를 받는 중이면 앱 안 팝업은 건너뜀(두 번 울림 방지)
 const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -738,7 +752,32 @@ const errText = e => /Invalid login/i.test(e.message) ? '이메일이나 비밀�
   : /rate limit/i.test(e.message) ? '메일을 너무 자주 보냈어요. 잠시 뒤에 다시 해 주세요.'
   : /fetch|network/i.test(e.message) ? '인터넷이 연결되어 있지 않아요.' : e.message;
 const nickname = () => { if (!user) return ''; const n = user.user_metadata && user.user_metadata.nickname; return typeof n === 'string' ? n : ''; };
-function route() { if (!sb) return go('home'); if (!user) return go('login'); if (!nickname()) { nickFromSet = false; $('nickBack').hidden = true; return go('nick'); } go('home'); }
+let isAdmin = false;
+async function gate() { // 승인 여부. 인터넷이 안 되면 이 폰에서 전에 승인된 사람만 통과
+  let ok;
+  try {
+    const r = await sb.from('profiles').select('approved,is_admin,nick').eq('user_id', user.id).maybeSingle();
+    if (r.error) throw r.error;
+    ok = !!(r.data && r.data.approved); isAdmin = !!(r.data && r.data.is_admin);
+    if (r.data && nickname() && r.data.nick !== nickname()) sb.from('profiles').update({ nick: nickname() }).eq('user_id', user.id).then(() => {});
+    try { ok ? localStorage.setItem('med-ok', user.id) : localStorage.removeItem('med-ok'); } catch (e) {}
+  } catch (e) { try { ok = localStorage.getItem('med-ok') === user.id; } catch (e2) { ok = false; } }
+  return ok;
+}
+async function route() {
+  if (!sb) return go('home'); if (!user) return go('login');
+  if (!nickname()) { nickFromSet = false; $('nickBack').hidden = true; return go('nick'); }
+  if (!(await gate())) return go('wait');
+  go('home');
+}
+async function loadAdmin() {
+  const box = $('adminbox'); if (!sb || !user || !isAdmin) { box.hidden = true; return; }
+  const r = await sb.from('profiles').select('user_id,email,nick,approved,is_admin').order('created_at');
+  if (r.error) { box.hidden = true; return; }
+  const rows = r.data.filter(p => !p.is_admin).sort((a, b) => a.approved - b.approved);
+  box.hidden = false;
+  $('adminList').innerHTML = rows.length ? rows.map(p => `<div class="rowset"><span>${esc(p.nick || '(닉네임 없음)')}<br><span class="muted">${esc(p.email || '')}${p.approved ? '' : ' · 승인 대기'}</span></span><button class="btn ${p.approved ? 'ghost' : ''}" data-act="approve" data-id="${p.user_id}" data-ok="${p.approved ? 0 : 1}">${p.approved ? '취소' : '승인'}</button></div>`).join('') : '<p class="note">가입한 사람이 아직 없어요.</p>';
+}
 async function fetchAll(table, cols) {
   let out = [];
   for (let i = 0; ; i += 1000) {
@@ -786,7 +825,14 @@ async function queuePush() {
   catch (e) { say('저장은 폰에 되어 있어요. 서버 동기화는 나중에 다시 해요. (' + errText(e) + ')'); }
   pushing = false;
 }
+async function recheck() { // 승인 대기 화면에서: 승인됐으면 폰 기록을 서버와 합치며 시작
+  $('waitmsg').textContent = '확인 중…';
+  if (await gate()) { $('waitmsg').textContent = ''; return afterLogin(user, '승인됐어요 ✓'); }
+  $('waitmsg').textContent = '아직 승인 전이에요.';
+}
 async function pull() { // 서버 기록을 폰으로 가져옴 (폰에 못 보낸 변경이 있으면 먼저 보냄)
+  if (screen === 'wait') return recheck();
+  if (!(await gate())) return route(); // 승인 취소된 사람의 폰 기록을 빈 서버 기록으로 덮지 않게
   pushSync();
   if (localStorage.getItem('med-dirty')) return queuePush();
   try { S = fromRemote(await pullRaw()); _save(); planAlarms(); render(); say('동기화됨 ✓'); }
@@ -803,6 +849,7 @@ async function mergeLogin() { // 처음 로그인: 폰 기록과 서버 기록�
 function showUser(u) { user = u; $('who').textContent = u ? (nickname() ? nickname() + ' · ' : '') + u.email : ''; }
 async function afterLogin(u, msg) {
   showUser(u);
+  if (!(await gate())) return route(); // 승인 전에는 서버와 합치지 않음
   try { await mergeLogin(); say(msg); } catch (e) { say('로그인은 됐지만 동기화가 안 됐어요. (' + errText(e) + ')'); }
   route();
 }
@@ -838,7 +885,13 @@ if (sb) {
     $('nmsg').textContent = '저장 중…';
     const { data, error } = await sb.auth.updateUser({ data: { nickname: n } });
     if (error) { $('nmsg').textContent = errText(error); return; }
+    sb.from('profiles').update({ nick: n }).eq('user_id', data.user.id).then(() => {});
     $('nmsg').textContent = ''; showUser(data.user); nickFromSet ? (nickFromSet = false, go('set')) : route();
+  });
+  $('waitchk').addEventListener('click', recheck);
+  $('waitout').addEventListener('click', async () => {
+    try { await pushOff(); } catch (e) {}
+    await sb.auth.signOut(); showUser(null); S = { meds: [], log: {} }; _save(); planAlarms(); say(''); route();
   });
   $('syncnow').addEventListener('click', () => { say('동기화 중…'); pull(); });
   $('pushtoggle').addEventListener('click', async () => {
