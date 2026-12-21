@@ -312,8 +312,8 @@ const sorted = () => [...S.meds].sort((a, b) => a.order - b.order);
 const isDue = (m, d) => d >= m.start && (m.type === 'cycle' ? dayDiff(m.start, d) % m.every === 0 : m.days.includes(parse(d).getDay()));
 const taken = (d, m, t) => !!(S.log[d] && S.log[d][m.id + '@' + t]);
 const cnt = (d, m) => m.times.filter(t => taken(d, m, t)).length;
-const state = (m, d) => { // all part miss plan off
-  if (!isDue(m, d)) return 'off';
+const state = (m, d) => { // all part miss plan rest
+  if (!isDue(m, d)) return 'rest'; // 'off'는 홈 화면의 다른 규칙과 겹쳐서 이름을 바꿈
   const c = cnt(d, m); if (c === m.times.length) return 'all'; if (c) return 'part';
   return d < today() ? 'miss' : 'plan';
 };
