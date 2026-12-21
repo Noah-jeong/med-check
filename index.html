@@ -114,6 +114,12 @@ textarea.field { resize: vertical; min-height: 130px; margin-top: 8px; }
 .timerow .tv { font-size: 1.5rem; margin-left: auto; margin-right: 12px; }
 .timerow .tbtn { flex: 1; align-self: stretch; display: flex; align-items: center; justify-content: space-between; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .timerow .tbtn .tv { margin-left: auto; }
+[data-med] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+#mmenu { position: fixed; inset: 0; z-index: 31; display: grid; place-items: center; background: rgba(0,0,0,.55); }
+#mmenu .mpanel { width: min(86vw, 380px); background: var(--card); border-radius: 32px; padding: 22px 18px 18px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+#mmenu h3 { margin: 0 0 16px 10px; }
+#mmenu button { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; height: 56px; margin-top: 10px; border: 0; border-radius: 28px; background: var(--card2); color: var(--text); font: inherit; font-size: 1.1rem; cursor: pointer; }
+#mmenu button.danger { color: #ff453a; }
 #tsheet { position: fixed; inset: 0; z-index: 30; }
 #tsheet .tback { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
 #tsheet .tpanel { position: absolute; left: 0; right: 0; bottom: 0; max-width: 560px; margin: 0 auto; background: var(--card); border-radius: 28px 28px 0 0; padding: 12px 20px calc(20px + env(safe-area-inset-bottom)); animation: tup .22s ease-out; }
@@ -353,7 +359,7 @@ recView.setDate(1); statView.setDate(1);
 const SCREENS = ['load', 'login', 'nick', 'home', 'rec', 'stats', 'set', 'order', 'edit'];
 const NO_TABS = ['load', 'login', 'nick', 'order', 'edit'];
 function go(name) {
-  screen = name; closeTime();
+  screen = name; closeTime(); closeMenu();
   SCREENS.forEach(s => { $('s-' + s).hidden = s !== name; });
   const bare = NO_TABS.includes(name);
   document.body.classList.toggle('noTabs', bare);
@@ -371,7 +377,7 @@ const chip = (d, m, t, canEdit) => {
   const on = taken(d, m, t), late = !on && d === today() && t <= nowHM();
   return `<button class="chip ${on ? 'on' : ''} ${late ? 'late' : ''}" data-act="chip" data-id="${m.id}" data-t="${t}" data-d="${d}" ${canEdit ? '' : 'disabled'} aria-pressed="${on}" aria-label="${esc(m.name)} ${fmtT(t)} ${on ? '먹음, 누르면 취소' : '먹었어요'}">${on ? '✓ ' : ''}${fmtT(t)}</button>`;
 };
-const medCard = (m, d, showStreak) => `<div class="card"><div class="row" style="align-items:flex-start">
+const medCard = (m, d, showStreak) => `<div class="card" data-med="${m.id}"><div class="row" style="align-items:flex-start">
   <div class="row" style="gap:12px;align-items:center">${m.photo ? `<img class="thumb" src="${m.photo}" alt="">` : ''}<div><button class="medname" data-act="edit" data-id="${m.id}">${esc(m.name)}</button>${showStreak && set.streak && streak(m) > 0 ? `<div class="streak">● 연속 ${streak(m)}일째 복용 중</div>` : ''}</div></div>
   <span class="note" style="white-space:nowrap">하루 ${m.times.length}번</span></div>
   <div class="chips">${m.times.map(t => chip(d, m, t, d <= today())).join('')}</div>
@@ -386,7 +392,7 @@ function renderHome() {
   $('hBar').style.width = total ? Math.round(got / total * 100) + '%' : '0';
   if (!meds.length) { $('hList').innerHTML = '<div class="empty"><p>아래 + 버튼으로 첫 약을 추가하세요.</p></div>'; return; }
   $('hList').innerHTML = due.map(m => medCard(m, d, true)).join('') + (off.length ? `<div class="off"><div class="muted" style="margin-bottom:10px">오늘은 쉬는 약</div>` +
-    off.map(m => `<div class="card"><div class="row"><button class="nm" data-act="edit" data-id="${m.id}">${esc(m.name)}</button><span class="note">하루 ${m.times.length}번</span></div><p class="muted">${m.start > d ? '아직 시작 전이에요 (' + m.start.slice(5).replace('-', '.') + '.부터)' : '오늘은 복용 ' + (m.type === 'cycle' ? '일이' : '요일이') + ' 아닙니다'}</p></div>`).join('') + '</div>' : '');
+    off.map(m => `<div class="card" data-med="${m.id}"><div class="row"><button class="nm" data-act="edit" data-id="${m.id}">${esc(m.name)}</button><span class="note">하루 ${m.times.length}번</span></div><p class="muted">${m.start > d ? '아직 시작 전이에요 (' + m.start.slice(5).replace('-', '.') + '.부터)' : '오늘은 복용 ' + (m.type === 'cycle' ? '일이' : '요일이') + ' 아닙니다'}</p></div>`).join('') + '</div>' : '');
 }
 function renderRec() {
   const y = recView.getFullYear(), mo = recView.getMonth(), td = today(), first = new Date(y, mo, 1).getDay(), last = new Date(y, mo + 1, 0).getDate();
@@ -516,6 +522,36 @@ function openEvery() {
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('tsheet')) closeTime(); });
 
+// ===== 약 카드를 길게 눌러 수정·삭제 =====
+let menuId = null, menuAsk = false, lpTimer = null, lpSwallow = false, lpXY = null;
+function deleteMed(id) {
+  S.meds = S.meds.filter(m => m.id !== id);
+  Object.values(S.log).forEach(l => Object.keys(l).forEach(k => { if (k.startsWith(id + '@')) delete l[k]; }));
+}
+function openMenu(id) {
+  const m = S.meds.find(x => x.id === id); if (!m) return;
+  closeMenu(); menuId = id; menuAsk = false;
+  const b = document.createElement('div'); b.id = 'mmenu';
+  b.innerHTML = `<div class="mpanel" role="dialog" aria-modal="true" aria-label="${esc(m.name)}"><h3>${esc(m.name)}</h3>
+    <button data-act="mmedit">✎ 수정하기</button><button class="danger" data-act="mmdel">🗑 삭제하기</button><button data-act="mmclose">닫기</button></div>`;
+  b.addEventListener('click', e => { if (e.target === b) closeMenu(); });
+  document.body.appendChild(b);
+  try { navigator.vibrate && navigator.vibrate(15); } catch (e) {}
+}
+function closeMenu() { const b = $('mmenu'); if (b) b.remove(); menuId = null; menuAsk = false; }
+const lpCancel = () => { clearTimeout(lpTimer); lpTimer = null; };
+document.addEventListener('pointerdown', e => {
+  const c = e.target.closest('[data-med]'); if (!c || e.button) return;
+  lpXY = [e.clientX, e.clientY]; lpCancel();
+  lpTimer = setTimeout(() => { lpTimer = null; lpSwallow = true; openMenu(c.dataset.med); }, 550);
+});
+document.addEventListener('pointermove', e => { if (lpTimer && Math.hypot(e.clientX - lpXY[0], e.clientY - lpXY[1]) > 10) lpCancel(); });
+['pointerup', 'pointercancel', 'scroll'].forEach(n => document.addEventListener(n, lpCancel, true));
+document.addEventListener('contextmenu', e => { const c = e.target.closest('[data-med]'); if (c) { e.preventDefault(); lpCancel(); openMenu(c.dataset.med); } }); // PC 오른쪽 클릭
+document.addEventListener('pointerdown', () => { lpSwallow = false; }, true); // 새로 누르면 막기 해제
+document.addEventListener('click', e => { if (lpSwallow && !e.target.closest('#mmenu')) { lpSwallow = false; e.stopPropagation(); e.preventDefault(); } }, true); // 길게 누른 뒤 손을 뗄 때 칩이 눌리지 않게
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
+
 // ===== 이벤트 =====
 let delAsk = null;
 document.addEventListener('click', e => {
@@ -544,9 +580,12 @@ document.addEventListener('click', e => {
     case 'photo': $('photoin').click(); break;
     case 'del':
       if (delAsk !== draft.id) { delAsk = draft.id; a.textContent = '정말 삭제할까요? 한 번 더 누르세요'; setTimeout(() => { delAsk = null; if (a.isConnected) a.textContent = '약 삭제'; }, 3500); return; }
-      S.meds = S.meds.filter(m => m.id !== draft.id);
-      Object.values(S.log).forEach(l => Object.keys(l).forEach(k => { if (k.startsWith(draft.id + '@')) delete l[k]; }));
-      delAsk = null; draft = null; save(); go('home'); break;
+      deleteMed(draft.id); delAsk = null; draft = null; save(); go('home'); break;
+    case 'mmedit': { const id2 = menuId; closeMenu(); openEdit(id2); break; }
+    case 'mmdel':
+      if (!menuAsk) { menuAsk = true; a.textContent = '정말 삭제할까요? 한 번 더 누르세요'; return; }
+      deleteMed(menuId); closeMenu(); save(); render(); break;
+    case 'mmclose': closeMenu(); break;
     case 'rprev': recView.setMonth(recView.getMonth() - 1); renderRec(); break;
     case 'rnext': recView.setMonth(recView.getMonth() + 1); renderRec(); break;
     case 'rday': recSel = a.dataset.d; renderRec(); break;
