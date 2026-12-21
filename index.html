@@ -108,7 +108,7 @@ textarea.field { resize: vertical; min-height: 130px; margin-top: 8px; }
 .daybtn { aspect-ratio: .9; border: 1.5px solid var(--line); border-radius: 14px; color: var(--muted); min-height: 48px; }
 .daybtn.on { border-color: var(--accent); color: var(--accent); font-weight: 700; background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.pick { position: relative; display: flex; align-items: center; justify-content: center; border: 1.5px solid var(--line); border-radius: 14px; min-height: 62px; color: var(--accent); text-align: center; padding: 8px; }
+.pick { background: none; font: inherit; cursor: pointer; position: relative; display: flex; align-items: center; justify-content: center; border: 1.5px solid var(--line); border-radius: 14px; min-height: 62px; color: var(--accent); text-align: center; padding: 8px; }
 .pick input, .pick select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
 .timerow { position: relative; display: flex; align-items: center; justify-content: space-between; margin: 0 8px 12px; border: 1.5px solid var(--line); border-radius: 20px; padding: 0 12px 0 20px; min-height: 78px; background: var(--card); }
 .timerow .tv { font-size: 1.5rem; margin-left: auto; margin-right: 12px; }
@@ -452,8 +452,8 @@ function renderEdit() {
   <div class="seg"><button data-act="type" data-v="week" class="${d.type === 'week' ? 'on' : ''}">요일별로</button><button data-act="type" data-v="cycle" class="${d.type === 'cycle' ? 'on' : ''}">주기적으로</button></div>
   ${d.type === 'week' ? `<h3>복용 요일을 선택해주세요</h3><div class="days">${DOW.map((w, i) => `<button class="daybtn ${d.days.includes(i) ? 'on' : ''}" data-act="day" data-v="${i}" aria-pressed="${d.days.includes(i)}">${w}</button>`).join('')}</div>`
   : `<h3>약 복용 시작 날짜와 주기를 선택해주세요</h3><div class="two">
-    <label class="pick">시작 ${d.start.slice(5).replace('-', '.')}.<input type="date" data-f="start" value="${d.start}" aria-label="시작 날짜"></label>
-    <label class="pick">${d.every === 1 ? '매일' : d.every + '일마다'}<select data-f="every" aria-label="복용 주기">${Array.from({ length: 30 }, (_, i) => `<option value="${i + 1}" ${d.every === i + 1 ? 'selected' : ''}>${i + 1 === 1 ? '매일' : (i + 1) + '일마다'}</option>`).join('')}</select></label></div>`}
+    <button class="pick" data-act="pickstart" aria-label="시작 날짜 ${d.start}, 눌러서 바꾸기">시작 ${d.start.slice(5).replace('-', '.')}.</button>
+    <button class="pick" data-act="pickevery" aria-label="복용 주기, 눌러서 바꾸기">${d.every === 1 ? '매일' : d.every + '일마다'}</button></div>`}
   <h3>하루에 몇 번 복용하세요? <span class="accent">${d.times.length}번</span></h3>
   ${d.times.map((t, i) => `<div class="timerow"><button class="tbtn" data-act="picktime" data-i="${i}" aria-label="복용시간 ${i + 1}: ${fmtT(t)}, 눌러서 바꾸기"><span class="muted">복용시간 ${i + 1}</span><span class="tv">${fmtT(t)}</span></button>${d.times.length > 1 ? `<button class="x" data-act="deltime" data-i="${i}" aria-label="복용시간 ${i + 1} 삭제">×</button>` : '<span style="width:44px"></span>'}</div>`).join('')}
   <button class="primary" data-act="addtime">복용 시간 추가</button>
@@ -483,25 +483,36 @@ function photoFromFile(f) { // 128px 정사각형 썸네일로 줄여 저장
   img.src = url;
 }
 
-// ===== 복용 시간 선택 (아래에서 올라오는 휠) =====
-let tpI = -1;
-function openTime(i) {
-  tpI = i; const [H, M] = draft.times[i].split(':').map(Number);
-  const col = (cls, items) => `<div class="wheel ${cls}" data-w="${cls}" tabindex="0">${items.map(x => `<div>${x}</div>`).join('')}</div>`;
+// ===== 아래에서 올라오는 휠 선택 (복용 시간·시작 날짜·복용 주기 공용) =====
+let sheetOk = null;
+function openSheet(title, cols, ok) { // cols: [{items:[글자], idx:처음 선택 번호}], ok(선택한 번호들)
+  sheetOk = ok;
+  const col = (c, n) => `<div class="wheel" data-w="${n}" style="width:${c.w || 88}px" tabindex="0">${c.items.map(x => `<div>${x}</div>`).join('')}</div>`;
   const b = document.createElement('div'); b.id = 'tsheet';
-  b.innerHTML = `<div class="tback" data-act="tclose"></div><div class="tpanel" role="dialog" aria-modal="true" aria-label="복용 시간"><div class="grab"></div><h3>복용 시간</h3>
-    <div class="wheels"><div class="hl"></div>${col('ap', ['오전', '오후'])}${col('h', Array.from({ length: 12 }, (_, k) => pad(k + 1)))}${col('m', Array.from({ length: 60 }, (_, k) => pad(k)))}</div>
-    <button class="primary" data-act="tok">확인</button></div>`;
+  b.innerHTML = `<div class="tback" data-act="tclose"></div><div class="tpanel" role="dialog" aria-modal="true" aria-label="${title}"><div class="grab"></div><h3>${title}</h3>
+    <div class="wheels"><div class="hl"></div>${cols.map(col).join('')}</div><button class="primary" data-act="tok">확인</button></div>`;
   document.body.appendChild(b);
-  const at = (w, idx) => { b.querySelector('[data-w=' + w + ']').scrollTop = idx * 44; };
-  at('ap', H < 12 ? 0 : 1); at('h', (H % 12 || 12) - 1); at('m', M);
+  cols.forEach((c, n) => { b.querySelector('[data-w="' + n + '"]').scrollTop = c.idx * 44; });
 }
-function closeTime() { const b = $('tsheet'); if (b) b.remove(); tpI = -1; }
-function confirmTime() {
-  const get = w => Math.round(document.querySelector('#tsheet [data-w=' + w + ']').scrollTop / 44);
-  const ap = Math.min(1, get('ap')), h = Math.min(11, get('h')) + 1, m = Math.min(59, get('m'));
-  draft.times[tpI] = pad((h % 12) + ap * 12) + ':' + pad(m);
-  closeTime(); renderEdit();
+function closeTime() { const b = $('tsheet'); if (b) b.remove(); sheetOk = null; }
+function confirmSheet() {
+  const ok = sheetOk, v = [...document.querySelectorAll('#tsheet .wheel')].map(w => Math.round(w.scrollTop / 44));
+  closeTime(); ok(v);
+}
+const range = (a, b, f = x => x) => Array.from({ length: b - a + 1 }, (_, k) => f(a + k));
+function openTime(i) {
+  const [H, M] = draft.times[i].split(':').map(Number);
+  openSheet('복용 시간', [{ items: ['오전', '오후'], idx: H < 12 ? 0 : 1, w: 96 }, { items: range(1, 12, pad), idx: (H % 12 || 12) - 1 }, { items: range(0, 59, pad), idx: M }], ([ap, h, m]) => {
+    draft.times[i] = pad(((Math.min(11, h) + 1) % 12) + Math.min(1, ap) * 12) + ':' + pad(Math.min(59, m)); renderEdit(); });
+}
+function openStart() {
+  const [y, mo, d] = draft.start.split('-').map(Number), y0 = Math.min(y, new Date().getFullYear()) - 2;
+  openSheet('시작 날짜', [{ items: range(y0, y0 + 8, x => x + '년'), idx: y - y0, w: 120 }, { items: range(1, 12, x => x + '월'), idx: mo - 1 }, { items: range(1, 31, x => x + '일'), idx: d - 1 }], ([yi, mi, di]) => {
+    const Y = y0 + Math.min(8, yi), Mo = Math.min(11, mi), D = Math.min(di + 1, new Date(Y, Mo + 1, 0).getDate()); // 2월 31일 같은 날은 말일로
+    draft.start = Y + '-' + pad(Mo + 1) + '-' + pad(D); renderEdit(); });
+}
+function openEvery() {
+  openSheet('복용 주기', [{ items: range(1, 30, x => x + '일'), idx: draft.every - 1, w: 140 }], ([i]) => { draft.every = Math.min(29, i) + 1; renderEdit(); });
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('tsheet')) closeTime(); });
 
@@ -518,8 +529,10 @@ document.addEventListener('click', e => {
       S.log[d] = S.log[d] || {}; if (S.log[d][k]) delete S.log[d][k]; else S.log[d][k] = true;
       save(); render(); break; }
     case 'picktime': openTime(+a.dataset.i); break;
+    case 'pickstart': openStart(); break;
+    case 'pickevery': openEvery(); break;
     case 'tclose': closeTime(); break;
-    case 'tok': confirmTime(); break;
+    case 'tok': confirmSheet(); break;
     case 'add': openEdit(null); break;
     case 'edit': openEdit(id); break;
     case 'back': draft = null; go(screen === 'order' ? 'set' : 'home'); break;
@@ -549,9 +562,7 @@ document.addEventListener('input', e => { const t = e.target, f = t.dataset.f; i
 });
 document.addEventListener('change', e => {
   const t = e.target, f = t.dataset.f;
-  if (f === 'start' && isDate(t.value)) { draft.start = t.value; renderEdit(); }
-  else if (f === 'every') { draft.every = +t.value; renderEdit(); }
-  else if (t.id === 'photoin' && t.files[0]) { photoFromFile(t.files[0]); t.value = ''; }
+  if (t.id === 'photoin' && t.files[0]) { photoFromFile(t.files[0]); t.value = ''; }
   else if (t.id === 'setAlarm') { set.alarm = t.checked; saveSet(); planAlarms(); checkLate(); if (t.checked) { try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e2) {} } }
   else if (t.id === 'setStreak') { set.streak = t.checked; saveSet(); }
 });
