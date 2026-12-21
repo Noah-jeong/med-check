@@ -240,6 +240,11 @@ textarea.field { resize: vertical; min-height: 130px; margin-top: 8px; }
     <div class="btns" style="margin-top:8px"><button class="btn" id="bkcopy">백업 복사</button><button class="btn" id="bkshare" hidden>공유(카톡·드라이브)</button><button class="btn ghost" id="bkrestore">붙여넣은 내용으로 복원</button></div>
     <p class="note" id="bkmsg" role="status" style="margin-bottom:0"></p>
   </div>
+  <div id="pushbox" class="list acct" style="margin-top:18px" hidden>
+    <div class="medname">앱을 닫아도 알림 받기</div>
+    <p class="note" id="pushmsg" role="status"></p>
+    <div class="btns"><button class="btn ghost" id="pushtoggle"></button><button class="btn ghost" id="pushtest" hidden>테스트 알림 보내기</button></div>
+  </div>
   <p class="note" id="alarmNote" style="margin-top:18px"></p>
 </section>
 
@@ -433,7 +438,8 @@ function renderSet() {
   $('nickVal').textContent = nickname() || '정하기';
   document.querySelectorAll('#themeSeg button').forEach(b => b.classList.toggle('on', b.dataset.theme === set.theme));
   $('acctWrap').hidden = !sb;
-  $('alarmNote').textContent = LN ? '안드로이드 앱: 앱을 닫아도 정시에 알림이 와요.' : '아이폰 홈 화면 앱·브라우저는 앱을 열어 둔 동안만 알려 줘요.';
+  pushUI();
+  $('alarmNote').textContent = LN ? '안드로이드 앱: 앱을 닫아도 정시에 알림이 와요.' : '앱을 열어 둔 동안은 알려 줘요. 닫은 뒤에도 받으려면 위 "앱을 닫아도 알림 받기"를 켜세요(로그인 필요).';
 }
 function renderOrder() {
   const meds = sorted();
@@ -628,13 +634,51 @@ function checkLate() {
   if (sb && !user) return;
   late.forEach(({ m, t }) => {
     const key = today() + m.id + t; if (alerted[key]) return; alerted[key] = 1;
-    try { if (window.Notification && Notification.permission === 'granted') new Notification('약 먹을 시간', { body: m.name + ' ' + fmtT(t) }); } catch (e) {}
+    try { if (!pushActive && window.Notification && Notification.permission === 'granted') new Notification('약 먹을 시간', { body: m.name + ' ' + fmtT(t) }); } catch (e) {}
     try { const c = new AudioContext(), o = c.createOscillator(); o.connect(c.destination); o.frequency.value = 880; o.start(); o.stop(c.currentTime + 0.4); } catch (e) {}
   });
 }
 // 앱(Capacitor)에서만: 폰 알림 예약. 앱을 닫아도 울림.
 // shortcut: 이미 먹은 날에도 알림은 옴. 주기 약은 앞으로 21번만 예약하니 앱을 3주 넘게 안 열면 멈춤.
 const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
+// ===== 앱을 닫아도 오는 알림 (웹 푸시: 아이폰 홈 화면 앱, 크롬 등) =====
+let pushActive = false; // 이 기기가 푸시를 받는 중이면 앱 안 팝업은 건너뜀(두 번 울림 방지)
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const pushSupported = () => !LN && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !!(window.MED_CONFIG && window.MED_CONFIG.vapid);
+const b64u = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(t.length / 4) * 4, '=')), c => c.charCodeAt(0));
+const pushSub = async () => (await navigator.serviceWorker.ready).pushManager.getSubscription();
+async function pushSave(sub) { // 서버에 이 기기 주소를 저장(이미 있으면 갱신)
+  const j = sub.toJSON(), r = await sb.from('push_subs').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }, { onConflict: 'endpoint' });
+  if (r.error) throw r.error;
+}
+async function pushOn() { // 반드시 버튼을 누른 직접 동작에서 불러야 함(iOS 규칙)
+  if (await Notification.requestPermission() !== 'granted') throw new Error('알림이 막혀 있어요. 기기 설정에서 이 앱의 알림을 허용해 주세요.');
+  const reg = await navigator.serviceWorker.ready;
+  const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(window.MED_CONFIG.vapid) });
+  await pushSave(sub); pushActive = true;
+}
+async function pushOff() {
+  const sub = await pushSub(); pushActive = false;
+  if (sub) { try { await sb.from('push_subs').delete().eq('endpoint', sub.endpoint); } catch (e) {} await sub.unsubscribe(); }
+}
+async function pushSync() { // 앱을 열 때마다: 이미 켠 기기면 서버 주소를 최신으로 맞춤
+  try {
+    if (!sb || !user || !pushSupported() || Notification.permission !== 'granted') return;
+    const sub = await pushSub(); pushActive = !!sub; if (sub) await pushSave(sub);
+  } catch (e) {}
+}
+async function pushUI() {
+  const box = $('pushbox'); if (!box) return;
+  if (!sb || !user) { box.hidden = true; return; }
+  if (isIOS && !standalone()) { box.hidden = false; $('pushmsg').textContent = '아이폰은 사파리 "공유 → 홈 화면에 추가"로 만든 아이콘으로 열어야 앱을 닫아도 알림을 받을 수 있어요.'; $('pushtoggle').hidden = true; $('pushtest').hidden = true; return; }
+  if (!pushSupported()) { box.hidden = true; return; }
+  box.hidden = false; $('pushtoggle').hidden = false;
+  const sub = await pushSub().catch(() => null), on = !!sub && Notification.permission === 'granted';
+  pushActive = on;
+  $('pushmsg').textContent = Notification.permission === 'denied' ? '알림이 막혀 있어요. 기기 설정에서 이 앱의 알림을 허용해 주세요.' : on ? '켜져 있어요 ✓ 앱을 닫아도 약 먹을 시간에 알림이 와요.' : '꺼져 있어요. 켜면 앱을 닫아도 약 먹을 시간에 알림이 와요.';
+  $('pushtoggle').textContent = on ? '끄기' : '켜기'; $('pushtest').hidden = !on;
+}
 async function planAlarms() {
   if (!LN) return;
   try {
@@ -740,6 +784,7 @@ async function queuePush() {
   pushing = false;
 }
 async function pull() { // 서버 기록을 폰으로 가져옴 (폰에 못 보낸 변경이 있으면 먼저 보냄)
+  pushSync();
   if (localStorage.getItem('med-dirty')) return queuePush();
   try { S = fromRemote(await pullRaw()); _save(); planAlarms(); render(); say('동기화됨 ✓'); }
   catch (e) { say('서버에 연결하지 못했어요. 폰에 저장된 기록을 보여 줘요. (' + errText(e) + ')'); }
@@ -793,11 +838,22 @@ if (sb) {
     $('nmsg').textContent = ''; showUser(data.user); nickFromSet ? (nickFromSet = false, go('set')) : route();
   });
   $('syncnow').addEventListener('click', () => { say('동기화 중…'); pull(); });
+  $('pushtoggle').addEventListener('click', async () => {
+    const on = $('pushtoggle').textContent === '끄기', m = $('pushmsg'); $('pushtoggle').disabled = true;
+    try { if (on) await pushOff(); else await pushOn(); } catch (e) { m.textContent = e.message || '알림을 켜지 못했어요.'; $('pushtoggle').disabled = false; return; }
+    $('pushtoggle').disabled = false; pushUI();
+  });
+  $('pushtest').addEventListener('click', async () => {
+    const m = $('pushmsg'); m.textContent = '테스트 알림을 보내는 중…';
+    const r = await sb.functions.invoke('send-due', { body: { mode: 'test' } });
+    m.textContent = r.error ? '보내지 못했어요. (' + r.error.message + ')' : r.data.sent ? '보냈어요. 잠시 뒤 알림이 보이는지 확인하세요.' : '보낼 기기가 없어요. "끄기" 후 다시 "켜기"를 눌러 보세요.';
+  });
   let outAsk = false;
   $('logout').addEventListener('click', async () => {
     if (!outAsk) { outAsk = true; $('logout').textContent = '정말? (이 폰의 기록은 지워져요)'; setTimeout(() => { outAsk = false; $('logout').textContent = '로그아웃'; }, 4000); return; }
     outAsk = false; $('logout').textContent = '로그아웃';
     try { if (localStorage.getItem('med-dirty')) await push(); } catch (e) { say('아직 서버에 못 보낸 기록이 있어요. 인터넷 연결 후 다시 눌러 주세요.'); return; }
+    try { await pushOff(); } catch (e) {} // 공용 폰에서 이전 사람 알림이 계속 오지 않게
     await sb.auth.signOut(); showUser(null);
     S = { meds: [], log: {} }; _save(); planAlarms(); say(''); route();
   });
