@@ -1,6 +1,6 @@
 {
-  "name": "약 먹었나 체크",
-  "short_name": "약 체크",
+  "name": "꼬박약",
+  "short_name": "꼬박약",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

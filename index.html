@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>약 먹었나 체크</title>
+<title>꼬박약</title>
 <meta name="claude:search" content="A dark-themed medication tracker that opens on a login screen, then asks for a nickname. Four tabs: Home (today's doses as tappable pills), Records (month calendar), Stats (monthly adherence and streaks), Settings. Add medicines by weekday or repeating cycle, several times a day, with a photo and memo. Also called pill reminder.">
 <meta name="theme-color" content="#111113">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="약 체크">
+<meta name="apple-mobile-web-app-title" content="꼬박약">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <style>
@@ -160,7 +160,7 @@ textarea.field { resize: vertical; min-height: 130px; margin-top: 8px; }
 <section class="screen" id="s-login" hidden>
   <div class="gate">
     <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#2563eb"/><rect x="9" y="19" width="30" height="12" rx="6" fill="#f9855c"/><path d="M24 19h9a6 6 0 010 12h-9z" fill="#f0ece6"/></svg>
-    <h1>약 체크</h1>
+    <h1>꼬박약</h1>
     <p class="muted" style="margin:0 0 26px">로그인하고 시작하세요. 기록은 로그인한 본인만 볼 수 있어요.</p>
     <button id="google" type="button" class="btn" hidden>Google로 계속하기</button>
     <div class="or" id="orline" hidden>또는 이메일로</div>
@@ -616,7 +616,7 @@ const SH = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plug
 if (SH || navigator.share) $('bkshare').hidden = false;
 $('bkshare').addEventListener('click', async () => {
   const text = JSON.stringify(S);
-  try { if (SH) await SH.share({ title: '약 체크 백업', text, dialogTitle: '백업 보관할 곳 고르기' }); else await navigator.share({ title: '약 체크 백업', text }); }
+  try { if (SH) await SH.share({ title: '꼬박약 백업', text, dialogTitle: '백업 보관할 곳 고르기' }); else await navigator.share({ title: '꼬박약 백업', text }); }
   catch (e) { $('bkmsg').textContent = '공유를 취소했거나 열지 못했어요. "백업 복사"를 써 보세요.'; }
 });
 $('bkrestore').addEventListener('click', () => {
