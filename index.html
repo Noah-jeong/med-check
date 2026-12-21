@@ -507,10 +507,13 @@ document.addEventListener('click', e => {
       if (j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; L.forEach((m, n) => { m.order = n; }); save(); renderOrder(); break; }
   }
 });
-document.addEventListener('input', e => { const f = e.target.dataset.f; if (f === 'name' || f === 'memo') draft[f] = e.target.value; });
+document.addEventListener('input', e => { const t = e.target, f = t.dataset.f; if (f === 'name' || f === 'memo') draft[f] = t.value;
+  else if (f === 'time' && isTime(t.value)) { draft.times[+t.dataset.i] = t.value; t.parentNode.querySelector('.tv').textContent = fmtT(t.value); } // 다시 그리지 않아야 입력이 안 끊김
+});
+document.addEventListener('click', e => { const t = e.target; if (t.dataset && t.dataset.f === 'time' && t.showPicker) { try { t.showPicker(); } catch (e2) {} } }); // PC에서 투명 입력창을 눌러도 선택창이 뜨게
 document.addEventListener('change', e => {
   const t = e.target, f = t.dataset.f;
-  if (f === 'time' && t.value) { draft.times[+t.dataset.i] = t.value; renderEdit(); }
+  if (f === 'time' && t.value) { draft.times[+t.dataset.i] = t.value; }
   else if (f === 'start' && isDate(t.value)) { draft.start = t.value; renderEdit(); }
   else if (f === 'every') { draft.every = +t.value; renderEdit(); }
   else if (t.id === 'photoin' && t.files[0]) { photoFromFile(t.files[0]); t.value = ''; }
