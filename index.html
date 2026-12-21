@@ -1,298 +1,608 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#2563eb">
+<title>약 먹었나 체크</title>
+<meta name="claude:search" content="A dark-themed medication tracker that opens on a login screen, then asks for a nickname. Four tabs: Home (today's doses as tappable pills), Records (month calendar), Stats (monthly adherence and streaks), Settings. Add medicines by weekday or repeating cycle, several times a day, with a photo and memo. Also called pill reminder.">
+<meta name="theme-color" content="#111113">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="약 체크">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<title>약 먹었나 체크</title>
-<meta name="claude:search" content="A simple daily pill reminder and checklist. Add a medicine with a time, tap to mark it taken, see an in-page alert when the time passes, and view the last 7 days. Mobile-friendly, saved in the browser. Also called medication tracker or pill reminder.">
 <style>
 *, *::before, *::after { box-sizing: border-box; }
-body { margin: 0; font-family: system-ui, sans-serif; background: #f4f6f8; color: #1d2733; }
-main { max-width: 480px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
-h1 { font-size: 1.3rem; margin: 0 0 12px; }
-h2 { font-size: 1rem; margin: 20px 0 8px; }
-.card { background: #fff; border-radius: 12px; padding: 12px; margin-bottom: 8px; display: flex; align-items: center; gap: 12px; box-shadow: 0 1px 3px #0001; }
-.card.done { opacity: .55; }
-.info { flex: 1; min-width: 0; }
-.name { font-weight: 600; overflow-wrap: anywhere; }
-.time { color: #667; font-size: .9rem; }
-button { font: inherit; border: 0; border-radius: 10px; padding: 10px 14px; cursor: pointer; background: #2563eb; color: #fff; }
-button.ghost { background: #e5e9ee; color: #1d2733; padding: 10px 12px; min-height: 44px; }
-button:disabled { opacity: .5; }
-button:focus-visible, input:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
-input[type=time].edit { padding: 4px 6px; border-radius: 8px; margin-top: 2px; }
-.card.done button.take { background: #16a34a; }
-form { display: flex; gap: 8px; flex-wrap: wrap; }
-input { font: inherit; padding: 10px; border: 1px solid #ccd; border-radius: 10px; min-width: 0; }
-input[type=text] { flex: 1 1 140px; }
-#alert { display: none; background: #dc2626; color: #fff; border-radius: 12px; padding: 12px; margin-bottom: 12px; font-weight: 600; }
-.dot { width: 22px; height: 22px; border-radius: 50%; background: #dde2e8; margin: auto; }
-.dot.ok { background: #16a34a; }
-.dot.miss { background: #f59e0b; }
-.cal { background:#fff; border-radius:12px; padding:12px; box-shadow:0 1px 3px #0001; }
-.calhead { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; font-weight:600; }
-.grid { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; text-align:center; }
-.grid .w { font-size:.75rem; color:#667; }
-.day { min-height:44px; aspect-ratio:1; border-radius:10px; background:#f1f3f6; padding:0; color:#1d2733; font-size:.85rem; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; }
-.day.ok { background:#bbf7d0; } .day.part { background:#fde68a; } .day.miss { background:#fecaca; }
-.day.sel { outline:2px solid #2563eb; } .day.today { font-weight:700; }
-.day.blank { background:none; visibility:hidden; }
-.day small { font-size:.7rem; line-height:1; }
-#sel { margin-top:10px; }
-.note { color: #556; font-size: .9rem; margin-top: 16px; }
+:root { --bg:#111113; --bg2:#19191b; --card:#1e1e21; --card2:#2b2b2f; --text:#f4f4f5; --muted:#9a9aa2; --line:#3c3c42; --accent:#f9855c; --cream:#e9e5df; --cream-ink:#1d2b3a; --ok:#5ac85a; --miss:#3b3b40; --danger:#f0605d; color-scheme: dark; }
+[data-theme=light] { --bg:#f4f4f6; --bg2:#e8e8ec; --card:#ffffff; --card2:#ececf1; --text:#1b1b1f; --muted:#62626a; --line:#cfcfd6; --cream:#efe9e1; --miss:#cfcfd6; color-scheme: light; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.4 system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { border: 0; background: none; cursor: pointer; padding: 0; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+#app { max-width: 520px; margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) calc(120px + env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); min-height: 100vh; }
+.screen[hidden] { display: none; }
+h1 { font-size: 1.55rem; margin: 8px 0 4px; }
+h2 { font-size: 1.05rem; margin: 22px 0 10px; }
+h3 { font-size: 1.05rem; font-weight: 600; margin: 26px 0 10px; display: flex; justify-content: space-between; align-items: baseline; }
+.muted { color: var(--muted); }
+.accent { color: var(--accent); }
+.note { color: var(--muted); font-size: .9rem; }
+.card { background: var(--card); border-radius: 22px; padding: 16px; margin-bottom: 12px; }
+.head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.bar { height: 7px; border-radius: 7px; background: var(--card2); overflow: hidden; flex: 0 0 36%; }
+.bar > i { display: block; height: 100%; background: var(--accent); border-radius: 7px; transition: width .25s; }
+.bar.wide { flex: 1 1 auto; height: 8px; margin-top: 14px; }
+.medname { font-size: 1.15rem; font-weight: 700; text-align: left; overflow-wrap: anywhere; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.streak { color: var(--accent); font-weight: 600; font-size: .92rem; margin-top: 2px; }
+.chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.chip { height: 52px; min-width: 132px; padding: 0 22px; border-radius: 26px; background: linear-gradient(90deg, var(--accent) 0 38%, var(--cream) 38% 100%); color: var(--cream-ink); font-weight: 600; font-size: 1.02rem; }
+.chip.on { background: var(--accent); color: #1b1b1d; }
+.chip.late { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent); }
+.chip:disabled { opacity: .45; cursor: default; }
+.late-box { background: color-mix(in srgb, var(--danger) 22%, var(--card)); border: 1px solid var(--danger); border-radius: 16px; padding: 12px 14px; margin: 12px 0; font-weight: 600; }
+.thumb { width: 42px; height: 42px; border-radius: 12px; object-fit: cover; flex: none; }
+.off { margin-top: 22px; }
+.off .card { padding: 14px 16px; }
+.off .nm { color: var(--accent); font-size: 1.1rem; font-weight: 600; text-align: left; }
+.off p { text-align: center; margin: 18px 0 6px; }
+.fab { position: fixed; right: max(20px, calc(50% - 240px)); bottom: calc(108px + env(safe-area-inset-bottom)); width: 58px; height: 58px; border-radius: 50%; background: var(--accent); color: #1b1b1d; font-size: 2rem; line-height: 1; box-shadow: 0 6px 18px #0006; z-index: 5; }
+.fab[hidden], .tabbar[hidden] { display: none; }
+.tabbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom)); width: min(calc(100% - 28px), 492px); background: var(--bg); border: 2px solid var(--line); border-radius: 40px; display: grid; grid-template-columns: repeat(4, 1fr); padding: 8px; z-index: 6; }
+.tabbar button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 9px 0 7px; border-radius: 30px; color: var(--muted); font-size: .82rem; min-height: 56px; }
+.tabbar button.on { background: var(--card2); color: var(--text); }
+.tabbar svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tabbar button.on svg { fill: currentColor; fill-opacity: .12; }
+body.noTabs .tabbar, body.noTabs .fab { display: none; }
+.monthnav { display: flex; align-items: center; gap: 14px; margin: 8px 0 14px; font-size: 1.3rem; font-weight: 700; }
+.monthnav button { width: 40px; height: 40px; border-radius: 50%; font-size: 1.4rem; color: var(--muted); }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 4px; text-align: center; }
+.cal .w { color: var(--muted); padding: 8px 0 10px; }
+.cal .w:first-child, .cal .w:last-child { opacity: .6; }
+.cal button { height: 54px; border-radius: 50%; position: relative; font-size: 1.05rem; }
+.cal button.dim { color: var(--muted); opacity: .6; }
+.cal button.today { box-shadow: inset 0 0 0 2px var(--accent); color: var(--accent); font-weight: 700; }
+.cal button.sel:not(.today) { background: var(--card2); }
+.cal button .dot { position: absolute; left: 50%; bottom: 5px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--accent); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: .92rem; margin: 14px 0; }
+.legend i { display: inline-block; width: 20px; height: 20px; border-radius: 6px; vertical-align: -5px; margin-right: 6px; }
+.sq { background: var(--bg2); }
+.sq.all { background: var(--accent); }
+.sq.part { background: linear-gradient(90deg, var(--accent) 50%, var(--card2) 50%); }
+.sq.miss { background: var(--miss); }
+.sq.plan { background: transparent; box-shadow: inset 0 0 0 2px var(--line); }
+.big { font-size: 3.2rem; font-weight: 800; line-height: 1; }
+.big small { font-size: 1.4rem; }
+.grid16 { display: grid; grid-template-columns: repeat(16, 1fr); gap: 6px; margin-top: 16px; }
+.grid16 .sq { aspect-ratio: 1; border-radius: 6px; }
+.stat3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+.stat3 > div { background: var(--bg); border-radius: 14px; padding: 12px; }
+.stat3 b { display: block; font-size: 1.35rem; margin-top: 2px; }
+.stat3 b.accent { color: var(--accent); }
+.dates { display: flex; justify-content: space-between; color: var(--muted); font-size: .9rem; margin-top: 8px; }
+.list { background: var(--card); border-radius: 22px; overflow: hidden; }
+.rowset { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 16px; min-height: 58px; text-align: left; }
+.rowset + .rowset { border-top: 1px solid var(--line); }
+.rowset.col { flex-direction: column; align-items: stretch; }
+.seg { display: flex; background: var(--bg); border-radius: 14px; padding: 4px; gap: 4px; }
+.seg button { flex: 1; padding: 11px 6px; border-radius: 11px; color: var(--muted); min-height: 44px; }
+.seg button.on { background: var(--card2); color: var(--text); font-weight: 600; }
+.sw { position: relative; width: 58px; height: 34px; flex: none; }
+.sw input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.sw i { position: absolute; inset: 0; border-radius: 17px; background: var(--line); transition: background .15s; pointer-events: none; }
+.sw i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 28px; height: 28px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.sw input:checked + i { background: var(--ok); }
+.sw input:checked + i::after { transform: translateX(24px); }
+.sw input:focus-visible + i { outline: 3px solid var(--accent); outline-offset: 2px; }
+.field { width: 100%; background: transparent; border: 1.5px solid var(--line); border-radius: 16px; padding: 16px; font-size: 1.05rem; }
+textarea.field { resize: vertical; min-height: 130px; margin-top: 8px; }
+.editbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+.iconbtn { width: 44px; height: 44px; font-size: 2rem; line-height: 1; }
+.link { color: var(--accent); font-weight: 600; font-size: 1.05rem; padding: 10px; }
+.photo { width: 96px; height: 96px; border-radius: 18px; background: #99553f; display: grid; place-items: center; overflow: hidden; margin-bottom: 4px; padding: 0; }
+.photo img { width: 100%; height: 100%; object-fit: cover; }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.daybtn { aspect-ratio: .9; border: 1.5px solid var(--line); border-radius: 14px; color: var(--muted); min-height: 48px; }
+.daybtn.on { border-color: var(--accent); color: var(--accent); font-weight: 700; background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pick { position: relative; display: flex; align-items: center; justify-content: center; border: 1.5px solid var(--line); border-radius: 14px; min-height: 62px; color: var(--accent); text-align: center; padding: 8px; }
+.pick input, .pick select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.timerow { position: relative; display: flex; align-items: center; justify-content: space-between; margin: 0 8px 12px; border: 1.5px solid var(--line); border-radius: 20px; padding: 0 12px 0 20px; min-height: 78px; background: var(--card); }
+.timerow .tv { font-size: 1.5rem; margin-left: auto; margin-right: 12px; }
+.timerow input[type=time] { position: absolute; left: 0; top: 0; bottom: 0; width: calc(100% - 64px); opacity: 0; }
+.timerow .x { width: 44px; height: 44px; border-radius: 50%; background: var(--card2); color: var(--muted); font-size: 1.4rem; position: relative; z-index: 1; }
+.primary { display: block; width: calc(100% - 16px); margin: 4px 8px 18px; background: var(--accent); color: #1b1b1d; border-radius: 16px; min-height: 58px; font-weight: 700; font-size: 1.1rem; }
+.btn { background: var(--accent); color: #1b1b1d; border-radius: 12px; padding: 0 16px; min-height: 46px; font-weight: 600; }
+.btn.ghost { background: var(--card2); color: var(--text); }
+.danger { display: block; width: 100%; min-height: 52px; margin-top: 16px; border: 1.5px solid var(--danger); border-radius: 14px; font-weight: 600; color: var(--danger); }
+.orderrow { display: flex; align-items: center; gap: 10px; padding: 12px 16px; }
+.orderrow + .orderrow { border-top: 1px solid var(--line); }
+.orderrow .nm { flex: 1; font-weight: 600; overflow-wrap: anywhere; }
+.orderrow button { width: 46px; height: 46px; border-radius: 12px; background: var(--card2); font-size: 1.2rem; }
+.orderrow button:disabled { opacity: .3; }
+.acct { padding: 16px; }
+.acct .field, .gate .field { padding: 14px 16px; margin-bottom: 10px; }
+.acct form, .gate form { display: grid; gap: 2px; }
+.btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+#google { width: 100%; background: #fff; color: #1b1b1f; margin-bottom: 14px; min-height: 52px; }
+.gate { min-height: calc(100vh - 80px); display: flex; flex-direction: column; justify-content: center; }
+.gate .logo { width: 84px; height: 84px; border-radius: 22px; margin-bottom: 18px; }
+.gate h1 { font-size: 2rem; }
+.gate .btn { min-height: 52px; font-size: 1.05rem; }
+.or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: .9rem; margin: 4px 0 14px; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.empty { text-align: center; padding: 60px 10px; }
+.empty p { color: var(--muted); }
+.hello { color: var(--accent); font-weight: 600; font-size: .95rem; }
 </style>
 </head>
 <body>
-<main>
-<h1>💊 오늘 약 체크</h1>
-<details id="acct" class="cal" style="margin-bottom:12px">
-  <summary id="acctsum" style="cursor:pointer;min-height:32px">☁ 로그인하면 폰을 바꿔도 기록이 남아요</summary>
-  <div id="acctout" style="margin-top:8px">
-    <button id="google" type="button" hidden style="margin-bottom:8px;width:100%;background:#fff;color:#1d2733;border:1px solid #ccd">Google로 계속하기</button>
-    <form id="authform" style="display:grid;gap:8px">
-      <input id="em" type="email" autocomplete="username" placeholder="이메일" aria-label="이메일" required>
-      <input id="pw" type="password" autocomplete="current-password" minlength="8" placeholder="비밀번호 (8자 이상)" aria-label="비밀번호" required>
-      <div style="display:flex;gap:8px"><button id="login">로그인</button><button type="button" class="ghost" id="signup">처음이면 가입</button></div>
+<main id="app">
+
+<section class="screen" id="s-load"><div class="gate"><p class="muted" style="text-align:center">불러오는 중…</p></div></section>
+
+<section class="screen" id="s-login" hidden>
+  <div class="gate">
+    <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#2563eb"/><rect x="9" y="19" width="30" height="12" rx="6" fill="#f9855c"/><path d="M24 19h9a6 6 0 010 12h-9z" fill="#f0ece6"/></svg>
+    <h1>약 체크</h1>
+    <p class="muted" style="margin:0 0 26px">로그인하고 시작하세요. 기록은 로그인한 본인만 볼 수 있어요.</p>
+    <button id="google" type="button" class="btn" hidden>Google로 계속하기</button>
+    <div class="or" id="orline" hidden>또는 이메일로</div>
+    <form id="authform">
+      <input id="em" class="field" type="email" autocomplete="username" placeholder="이메일" aria-label="이메일" required>
+      <input id="pw" class="field" type="password" autocomplete="current-password" minlength="8" placeholder="비밀번호 (8자 이상)" aria-label="비밀번호" required>
+      <div class="btns"><button id="login" class="btn" style="flex:1">로그인</button><button type="button" class="btn ghost" id="signup" style="flex:1">처음이면 가입</button></div>
     </form>
+    <p class="note" id="lmsg" role="status"></p>
   </div>
-  <div id="acctin" hidden style="margin-top:8px">
-    <div id="who" class="name"></div>
-    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="ghost" id="syncnow">지금 동기화</button><button class="ghost" id="logout">로그아웃</button></div>
+</section>
+
+<section class="screen" id="s-nick" hidden>
+  <div class="gate">
+    <div class="editbar" id="nickBack" hidden style="position:absolute;top:max(20px, env(safe-area-inset-top))"><button class="iconbtn" data-act="nickback" aria-label="뒤로">‹</button></div>
+    <h1>닉네임을 정해 주세요</h1>
+    <p class="muted" style="margin:0 0 22px">앱에서 부를 이름이에요. 나중에 설정에서 바꿀 수 있어요.</p>
+    <form id="nickform">
+      <input id="nickin" class="field" type="text" maxlength="12" placeholder="닉네임 (최대 12자)" aria-label="닉네임" autocomplete="nickname" required>
+      <button class="btn" id="nickgo" style="width:100%">시작하기</button>
+    </form>
+    <p class="note" id="nmsg" role="status"></p>
   </div>
-  <p class="note" id="acctmsg" role="status" style="margin-bottom:0"></p>
-</details>
-<div id="alert" role="alert"></div>
-<div id="list"></div>
+</section>
 
-<h2>약 추가</h2>
-<form id="add">
-  <input id="n" type="text" placeholder="약 이름" aria-label="약 이름" required>
-  <input id="t" type="time" value="08:00" aria-label="복용 시간" required>
-  <button>추가</button>
-</form>
+<section class="screen" id="s-home" hidden>
+  <div class="head" style="margin-top:14px">
+    <div><div class="hello" id="hHello"></div><h1 id="hDate"></h1><div class="muted" id="hSub"></div></div>
+    <div class="bar" aria-hidden="true"><i id="hBar" style="width:0"></i></div>
+  </div>
+  <div id="lateBox" class="late-box" role="alert" hidden></div>
+  <div id="hList" style="margin-top:14px"></div>
+</section>
 
-<h2>달력</h2>
-<div class="cal">
-  <div class="calhead"><button class="ghost" id="prev" aria-label="이전 달">◀</button><span id="ym"></span><button class="ghost" id="next" aria-label="다음 달">▶</button></div>
-  <div class="grid" id="grid"></div>
-  <div id="sel" aria-live="polite"></div>
-  <p class="note">초록=다 먹음 · 노랑=일부 · 빨강=안 먹음. 날짜를 누르면 그날 기록을 고칠 수 있어요.</p>
-</div>
+<section class="screen" id="s-rec" hidden>
+  <div class="monthnav"><button data-act="rprev" aria-label="이전 달">‹</button><span id="rYm"></span><button data-act="rnext" aria-label="다음 달">›</button></div>
+  <div class="cal" id="rCal"></div>
+  <h2 id="rTitle"></h2>
+  <div id="rList"></div>
+</section>
 
-<h2>백업</h2>
-<div class="cal">
-  <p class="note" style="margin-top:0">앱을 지우면 기록도 사라져요. 복사한 글을 메모장·카톡에 보관해 두세요.</p>
-  <textarea id="bk" rows="3" aria-label="백업 내용" placeholder="복원할 때 여기에 붙여넣기" style="width:100%;font:inherit;padding:8px;border:1px solid #ccd;border-radius:10px"></textarea>
-  <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button id="bkcopy">백업 복사</button><button id="bkshare" hidden>백업 공유(카톡·드라이브)</button><button class="ghost" id="bkrestore">붙여넣은 내용으로 복원</button></div>
-  <p class="note" id="bkmsg" role="status"></p>
-</div>
+<section class="screen" id="s-stats" hidden>
+  <h1>통계</h1>
+  <div class="monthnav"><button data-act="sprev" aria-label="이전 달">‹</button><span id="sYm"></span><button data-act="snext" aria-label="다음 달">›</button></div>
+  <div id="sBody"></div>
+</section>
 
-<p class="note">안드로이드 앱은 닫아도 정시에 알림이 와요. 아이폰 홈 화면 앱·브라우저는 열어 둔 동안만 알려 줘요. 기록은 이 브라우저에만 저장돼요. 중요한 약은 폰 기본 알람도 같이 쓰세요.</p>
+<section class="screen" id="s-set" hidden>
+  <h1>설정</h1>
+  <div class="list" style="margin-top:14px">
+    <button class="rowset" data-act="nick"><span>닉네임</span><span class="muted" id="nickVal"></span></button>
+    <div class="rowset"><span>알림</span><label class="sw"><input type="checkbox" id="setAlarm" aria-label="알림"><i></i></label></div>
+    <div class="rowset col"><span>화면 모드</span><div class="seg" id="themeSeg"><button data-theme="system">시스템 설정</button><button data-theme="light">라이트</button><button data-theme="dark">다크</button></div></div>
+    <div class="rowset"><span>연속 복용 표시</span><label class="sw"><input type="checkbox" id="setStreak" aria-label="연속 복용 표시"><i></i></label></div>
+    <button class="rowset" data-go="order"><span>약 순서 변경</span><span class="muted">›</span></button>
+  </div>
+
+  <div id="acctWrap">
+    <h2>계정</h2>
+    <div class="list acct">
+      <div id="who" class="medname"></div>
+      <div class="btns" style="margin-top:10px"><button class="btn ghost" id="syncnow">지금 동기화</button><button class="btn ghost" id="logout">로그아웃</button></div>
+      <p class="note" id="acctmsg" role="status" style="margin-bottom:0"></p>
+    </div>
+  </div>
+
+  <h2>백업</h2>
+  <div class="list acct">
+    <p class="note" style="margin-top:0">앱을 지워도 로그인하면 기록이 돌아와요. 따로 보관하고 싶으면 복사해 두세요.</p>
+    <textarea id="bk" class="field" rows="3" aria-label="백업 내용" placeholder="복원할 때 여기에 붙여넣기"></textarea>
+    <div class="btns" style="margin-top:8px"><button class="btn" id="bkcopy">백업 복사</button><button class="btn" id="bkshare" hidden>공유(카톡·드라이브)</button><button class="btn ghost" id="bkrestore">붙여넣은 내용으로 복원</button></div>
+    <p class="note" id="bkmsg" role="status" style="margin-bottom:0"></p>
+  </div>
+  <p class="note" id="alarmNote" style="margin-top:18px"></p>
+</section>
+
+<section class="screen" id="s-order" hidden>
+  <div class="editbar"><button class="iconbtn" data-act="back" aria-label="뒤로">‹</button><span></span></div>
+  <h1>약 순서 변경</h1>
+  <div class="list" id="oList" style="margin-top:14px"></div>
+</section>
+
+<section class="screen" id="s-edit" hidden></section>
 </main>
+
+<button class="fab" id="fab" data-act="add" aria-label="약 추가" hidden>+</button>
+<nav class="tabbar" aria-label="메뉴" hidden>
+  <button data-go="home" aria-label="홈"><svg viewBox="0 0 24 24"><path d="M4 12.5c0-4.6 3.6-8 8-8s8 3.4 8 8-3.6 7-8 7-8-2.4-8-7Z"/></svg>홈</button>
+  <button data-go="rec" aria-label="복용기록"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M9 13l2.2 2.2L15.5 11"/></svg>복용기록</button>
+  <button data-go="stats" aria-label="통계"><svg viewBox="0 0 24 24"><rect x="4" y="11" width="4" height="9" rx="1"/><rect x="10" y="4" width="4" height="16" rx="1"/><rect x="16" y="8" width="4" height="12" rx="1"/></svg>통계</button>
+  <button data-go="set" aria-label="설정"><svg viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/></svg>설정</button>
+</nav>
+<input id="photoin" type="file" accept="image/*" hidden>
 
 <script src="supabase.js"></script>
 <script src="config.js"></script>
 <script>
-const K = 'med-app-v1';
-let S = { meds: [], log: {} };
-try { S = JSON.parse(localStorage.getItem(K)) || S; } catch (e) {}
-// 손상된 항목은 버림: 화면이 깨지거나 HTML이 섞이는 것을 막음 (백업 복원에도 같이 씀)
-function clean(x) {
-  if (!x || !Array.isArray(x.meds) || typeof x.log !== 'object' || !x.log || Array.isArray(x.log)) return { meds: [], log: {} };
-  x.meds = x.meds.filter(m => m && typeof m.id === 'string' && typeof m.name === 'string' && /^\d\d:\d\d$/.test(m.time));
-  return x;
-}
-S = clean(S);
-let save = () => { try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) {} };
-const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const K = 'med-app-v1', KS = 'med-set-v1';
+const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const today = () => ymd(new Date());
-const nowHM = () => new Date().toTimeString().slice(0, 5);
-const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const parse = s => new Date(s + 'T00:00:00');
+const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return ymd(d); };
+const dayDiff = (a, b) => Math.round((parse(b) - parse(a)) / 864e5);
+const isDate = s => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s) && !isNaN(parse(s));
+const isTime = t => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+const fmtT = t => { const [h, m] = t.split(':').map(Number); return (h < 12 ? '오전' : '오후') + ' ' + ((h % 12) || 12) + ':' + pad(m); };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)));
 const isUuid = x => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x);
-const active = (m, day) => (m.added || '0000') <= day; // 약을 등록하기 전 날짜는 세지 않음
-const taken = (day, id) => !!(S.log[day] && S.log[day][id]);
-const alerted = {}; // 오늘 이미 울린 약 (id+날짜)
+const nowHM = () => new Date().toTimeString().slice(0, 5);
 
-function render() {
-  const day = today();
-  const meds = [...S.meds].sort((a, b) => a.time.localeCompare(b.time));
-  document.getElementById('list').innerHTML = meds.length ? meds.map(m => {
-    const d = taken(day, m.id);
-    return `<div class="card ${d ? 'done' : ''}"><div class="info"><div class="name">${esc(m.name)}</div><input class="edit" type="time" value="${m.time}" data-time="${m.id}" aria-label="${esc(m.name)} 복용 시간"></div>
-      <button class="take" data-take="${m.id}" aria-label="${esc(m.name)} ${d ? '먹음, 누르면 취소' : '먹었어요'}">${d ? '먹음 ✓' : '먹었어요'}</button>
-      <button class="ghost" data-del="${m.id}" aria-label="${esc(m.name)} 삭제">삭제</button></div>`;
-  }).join('') : '<p>등록된 약이 없어요. 아래에서 추가하세요.</p>';
-
-  renderCal();
-}
-
-let view = new Date(); view.setDate(1);
-let sel = today();
-function renderCal() {
-  const day = today(), y = view.getFullYear(), mo = view.getMonth();
-  document.getElementById('ym').textContent = y + '년 ' + (mo + 1) + '월';
-  const first = new Date(y, mo, 1).getDay(), last = new Date(y, mo + 1, 0).getDate();
-  let h = ['일','월','화','수','목','금','토'].map(w => `<div class="w">${w}</div>`).join('') + '<div class="day blank"></div>'.repeat(first);
-  for (let d = 1; d <= last; d++) {
-    const k = ymd(new Date(y, mo, d)), ms = S.meds.filter(m => active(m, k)), c = ms.filter(m => taken(k, m.id)).length;
-    let cls = '', mark = '', txt = '기록 없음';
-    if (ms.length && k <= day) {
-      if (c === ms.length) { cls = 'ok'; mark = '✓'; txt = '다 먹음'; }
-      else if (c) { cls = 'part'; mark = '△'; txt = c + '/' + ms.length + ' 먹음'; }
-      else if (k < day) { cls = 'miss'; mark = '✕'; txt = '안 먹음'; }
-    }
-    h += `<button class="day ${cls} ${k === sel ? 'sel' : ''} ${k === day ? 'today' : ''}" data-day="${k}" aria-label="${mo + 1}월 ${d}일 ${txt}" aria-pressed="${k === sel}">${d}<small>${mark}</small></button>`;
+// ===== 데이터 =====
+// 약: {id,name,type:'week'|'cycle',days:[0-6],start,every,times:['HH:MM'],memo,photo,added,order}
+// 기록: S.log[날짜]['약id@HH:MM'] = true
+function normMed(m, i, log) {
+  if (!m || typeof m.id !== 'string' || typeof m.name !== 'string') return null;
+  const times = [...new Set((Array.isArray(m.times) ? m.times : [m.time]).filter(isTime))].sort();
+  if (!times.length) return null;
+  let days = Array.isArray(m.days) ? [...new Set(m.days.filter(d => Number.isInteger(d) && d >= 0 && d <= 6))] : [0, 1, 2, 3, 4, 5, 6];
+  if (!days.length) days = [0, 1, 2, 3, 4, 5, 6];
+  const every = Math.min(365, Math.max(1, parseInt(m.every, 10) || 2));
+  let start = isDate(m.start) ? m.start : isDate(m.added) ? m.added : null;
+  if (!start) { // 예전 형식: 처음 기록된 날을 시작일로
+    const first = Object.keys(log || {}).filter(d => isDate(d) && log[d] && (m.id in log[d] || Object.keys(log[d]).some(k => k.startsWith(m.id + '@')))).sort()[0];
+    start = first || today();
   }
-  document.getElementById('grid').innerHTML = h;
-  const meds = [...S.meds].sort((a, b) => a.time.localeCompare(b.time));
-  document.getElementById('sel').innerHTML = `<h2>${sel}</h2>` + (sel > day ? '<p>아직 오지 않은 날이에요.</p>' : meds.filter(m => active(m, sel)).length ? meds.filter(m => active(m, sel)).map(m => {
-    const d = taken(sel, m.id);
-    return `<div class="card ${d ? 'done' : ''}"><div class="info"><div class="name">${esc(m.name)}</div><div class="time">${m.time}</div></div><button class="take" data-cal="${m.id}" aria-label="${esc(m.name)} ${d ? '먹음, 누르면 취소' : '먹었어요'}">${d ? '먹음 ✓' : '먹었어요'}</button></div>`;
-  }).join('') : '<p>이 날은 등록된 약이 없어요.</p>');
+  return { id: m.id, name: m.name.trim().slice(0, 60) || '이름 없음', type: m.type === 'cycle' ? 'cycle' : 'week', days, start, every, times,
+    memo: typeof m.memo === 'string' ? m.memo.slice(0, 500) : '',
+    photo: typeof m.photo === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(m.photo) && m.photo.length < 40000 ? m.photo : '',
+    added: isDate(m.added) ? m.added : start, order: Number.isFinite(m.order) ? m.order : i };
+}
+function clean(x) { // 손상된 항목은 버림, 예전 형식은 새 형식으로 바꿈 (백업 복원에도 씀)
+  if (!x || !Array.isArray(x.meds) || typeof x.log !== 'object' || !x.log || Array.isArray(x.log)) return { meds: [], log: {} };
+  const meds = x.meds.map((m, i) => normMed(m, i, x.log)).filter(Boolean);
+  const byId = new Map(meds.map(m => [m.id, m])), log = {};
+  Object.entries(x.log).forEach(([d, l]) => {
+    if (!isDate(d) || !l || typeof l !== 'object') return;
+    Object.entries(l).forEach(([k, v]) => {
+      if (!v) return;
+      let key = k;
+      if (!k.includes('@')) { const m = byId.get(k); if (!m) return; key = k + '@' + m.times[0]; }
+      const [id, t] = key.split('@'); const m = byId.get(id);
+      if (m && m.times.includes(t)) (log[d] = log[d] || {})[key] = true;
+    });
+  });
+  return { meds, log };
+}
+let S = { meds: [], log: {} };
+try { S = JSON.parse(localStorage.getItem(K)); } catch (e) {}
+S = clean(S);
+let set = { alarm: true, theme: 'dark', streak: true };
+try { set = Object.assign(set, JSON.parse(localStorage.getItem(KS))); } catch (e) {}
+const _save = () => { try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) {} };
+const saveSet = () => { try { localStorage.setItem(KS, JSON.stringify(set)); } catch (e) {} };
+let save = () => { _save(); planAlarms(); if (user) { try { localStorage.setItem('med-dirty', '1'); } catch (e) {} queuePush(); } };
+
+// ===== 계산 =====
+const sorted = () => [...S.meds].sort((a, b) => a.order - b.order);
+const isDue = (m, d) => d >= m.start && (m.type === 'cycle' ? dayDiff(m.start, d) % m.every === 0 : m.days.includes(parse(d).getDay()));
+const taken = (d, m, t) => !!(S.log[d] && S.log[d][m.id + '@' + t]);
+const cnt = (d, m) => m.times.filter(t => taken(d, m, t)).length;
+const state = (m, d) => { // all part miss plan off
+  if (!isDue(m, d)) return 'off';
+  const c = cnt(d, m); if (c === m.times.length) return 'all'; if (c) return 'part';
+  return d < today() ? 'miss' : 'plan';
+};
+function streak(m) {
+  let d = today();
+  if (isDue(m, d) && cnt(d, m) < m.times.length) d = addDays(d, -1);
+  let n = 0;
+  for (let i = 0; i < 3650 && d >= m.start; i++, d = addDays(d, -1)) { if (!isDue(m, d)) continue; if (cnt(d, m) === m.times.length) n++; else break; }
+  return n;
+}
+function bestStreak(m) {
+  const td = today(); let b = 0, c = 0;
+  for (let d = m.start, i = 0; d <= td && i < 3650; d = addDays(d, 1), i++) {
+    if (!isDue(m, d)) continue;
+    if (cnt(d, m) === m.times.length) { c++; b = Math.max(b, c); } else if (d < td) c = 0;
+  }
+  return b;
+}
+const slotText = m => m.type === 'cycle' ? (m.every === 1 ? '매일' : m.every + '일마다') : (m.days.length === 7 ? '매일' : m.days.map(d => DOW[d]).join(''));
+
+// ===== 화면 =====
+let screen = 'load', recView = new Date(), recSel = today(), statView = new Date(), draft = null, nickFromSet = false;
+recView.setDate(1); statView.setDate(1);
+const SCREENS = ['load', 'login', 'nick', 'home', 'rec', 'stats', 'set', 'order', 'edit'];
+const NO_TABS = ['load', 'login', 'nick', 'order', 'edit'];
+function go(name) {
+  screen = name;
+  SCREENS.forEach(s => { $('s-' + s).hidden = s !== name; });
+  const bare = NO_TABS.includes(name);
+  document.body.classList.toggle('noTabs', bare);
+  document.querySelector('.tabbar').hidden = bare;
+  $('fab').hidden = name !== 'home';
+  document.querySelectorAll('.tabbar button').forEach(b => b.classList.toggle('on', b.dataset.go === name));
+  render(); window.scrollTo(0, 0);
+}
+function render() {
+  if (screen === 'home') renderHome(); else if (screen === 'rec') renderRec(); else if (screen === 'stats') renderStats();
+  else if (screen === 'order') renderOrder(); else if (screen === 'edit') renderEdit(); else if (screen === 'set') renderSet();
+  checkLate();
+}
+const chip = (d, m, t, canEdit) => {
+  const on = taken(d, m, t), late = !on && d === today() && t <= nowHM();
+  return `<button class="chip ${on ? 'on' : ''} ${late ? 'late' : ''}" data-act="chip" data-id="${m.id}" data-t="${t}" data-d="${d}" ${canEdit ? '' : 'disabled'} aria-pressed="${on}" aria-label="${esc(m.name)} ${fmtT(t)} ${on ? '먹음, 누르면 취소' : '먹었어요'}">${on ? '✓ ' : ''}${fmtT(t)}</button>`;
+};
+const medCard = (m, d, showStreak) => `<div class="card"><div class="row" style="align-items:flex-start">
+  <div class="row" style="gap:12px;align-items:center">${m.photo ? `<img class="thumb" src="${m.photo}" alt="">` : ''}<div><button class="medname" data-act="edit" data-id="${m.id}">${esc(m.name)}</button>${showStreak && set.streak && streak(m) > 0 ? `<div class="streak">● 연속 ${streak(m)}일째 복용 중</div>` : ''}</div></div>
+  <span class="note" style="white-space:nowrap">하루 ${m.times.length}번</span></div>
+  <div class="chips">${m.times.map(t => chip(d, m, t, d <= today())).join('')}</div>
+  ${m.memo ? `<p class="note" style="margin:12px 0 0;overflow-wrap:anywhere">${esc(m.memo)}</p>` : ''}</div>`;
+function renderHome() {
+  const d = today(), nd = new Date(), meds = sorted(), nk = nickname();
+  $('hHello').textContent = nk ? nk + '님' : '';
+  $('hDate').textContent = (nd.getMonth() + 1) + '월 ' + nd.getDate() + '일 ' + DOW[nd.getDay()] + '요일';
+  const due = meds.filter(m => isDue(m, d)), off = meds.filter(m => !isDue(m, d));
+  const total = due.reduce((a, m) => a + m.times.length, 0), got = due.reduce((a, m) => a + cnt(d, m), 0);
+  $('hSub').textContent = total ? total + '번 중 ' + got + '번 먹었어요' : (meds.length ? '오늘은 먹을 약이 없어요' : '약을 추가해 보세요');
+  $('hBar').style.width = total ? Math.round(got / total * 100) + '%' : '0';
+  if (!meds.length) { $('hList').innerHTML = '<div class="empty"><p>아래 + 버튼으로 첫 약을 추가하세요.</p></div>'; return; }
+  $('hList').innerHTML = due.map(m => medCard(m, d, true)).join('') + (off.length ? `<div class="off"><div class="muted" style="margin-bottom:10px">오늘은 쉬는 약</div>` +
+    off.map(m => `<div class="card"><div class="row"><button class="nm" data-act="edit" data-id="${m.id}">${esc(m.name)}</button><span class="note">하루 ${m.times.length}번</span></div><p class="muted">${m.start > d ? '아직 시작 전이에요 (' + m.start.slice(5).replace('-', '.') + '.부터)' : '오늘은 복용 ' + (m.type === 'cycle' ? '일이' : '요일이') + ' 아닙니다'}</p></div>`).join('') + '</div>' : '');
+}
+function renderRec() {
+  const y = recView.getFullYear(), mo = recView.getMonth(), td = today(), first = new Date(y, mo, 1).getDay(), last = new Date(y, mo + 1, 0).getDate();
+  $('rYm').textContent = y + '년 ' + (mo + 1) + '월';
+  const cells = [];
+  for (let i = first - 1; i >= 0; i--) cells.push([ymd(new Date(y, mo, -i)), true]);
+  for (let d = 1; d <= last; d++) cells.push([ymd(new Date(y, mo, d)), false]);
+  while (cells.length % 7) cells.push([ymd(new Date(y, mo + 1, cells.length - first - last + 1)), true]);
+  $('rCal').innerHTML = DOW.map(w => `<div class="w">${w}</div>`).join('') + cells.map(([k, dim]) => {
+    const any = S.meds.some(m => cnt(k, m) > 0);
+    return `<button class="${dim ? 'dim' : ''} ${k === td ? 'today' : ''} ${k === recSel ? 'sel' : ''}" data-act="rday" data-d="${k}" aria-label="${k} ${any ? '복용 기록 있음' : ''}">${parseInt(k.slice(8), 10)}${any ? '<span class="dot"></span>' : ''}</button>`;
+  }).join('');
+  const meds = sorted().filter(m => isDue(m, recSel));
+  $('rTitle').textContent = recSel === td ? '오늘' : recSel.slice(5).replace('-', '월 ') + '일';
+  $('rList').innerHTML = meds.length ? meds.map(m => medCard(m, recSel, false)).join('') : '<p class="muted">이 날은 먹을 약이 없어요.</p>';
+}
+function renderStats() {
+  const y = statView.getFullYear(), mo = statView.getMonth(), last = new Date(y, mo + 1, 0).getDate(), td = today();
+  $('sYm').textContent = y + '년 ' + (mo + 1) + '월';
+  const days = Array.from({ length: last }, (_, i) => ymd(new Date(y, mo, i + 1)));
+  const per = sorted().map(m => {
+    let tot = 0, got = 0;
+    days.forEach(k => { if (isDue(m, k) && k <= td) { tot += m.times.length; got += cnt(k, m); } });
+    return { m, tot, got };
+  });
+  const T = per.reduce((a, p) => a + p.tot, 0), G = per.reduce((a, p) => a + p.got, 0), pct = T ? Math.round(G / T * 100) : 0;
+  $('sBody').innerHTML = `<div class="card"><div class="muted">${mo === new Date().getMonth() && y === new Date().getFullYear() ? '이번 달' : (mo + 1) + '월'} 전체 복용률</div>
+    <div class="row" style="align-items:flex-end;margin-top:8px"><div class="big">${pct}<small>%</small></div><span class="muted">${T}번 중 ${G}번 복용</span></div>
+    <div class="bar wide" aria-hidden="true"><i style="width:${pct}%"></i></div></div>
+    <div class="legend"><span><i class="sq all"></i>모두 복용</span><span><i class="sq part"></i>일부 복용</span><span><i class="sq miss"></i>놓침</span><span><i class="sq plan"></i>예정</span></div>` +
+    (per.length ? per.map(({ m, tot, got }) => `<div class="card"><div><span class="medname">${esc(m.name)}</span> <span class="note">하루 ${m.times.length}번 · ${slotText(m)}</span></div>
+      <div class="stat3"><div><span class="muted">연속</span><b class="accent">${streak(m)}일째</b></div><div><span class="muted">${mo + 1}월</span><b>${tot ? Math.round(got / tot * 100) : 0}%</b></div><div><span class="muted">최고 기록</span><b>${bestStreak(m)}일</b></div></div>
+      <div class="grid16" role="img" aria-label="${esc(m.name)} 월간 복용 현황">${days.map(k => `<i class="sq ${state(m, k)}" title="${k}"></i>`).join('')}</div>
+      <div class="dates"><span>${mo + 1}. 1.</span><span>${mo + 1}. ${last}.</span></div></div>`).join('') : '<p class="muted">등록된 약이 없어요.</p>');
+}
+function renderSet() {
+  $('setAlarm').checked = !!set.alarm; $('setStreak').checked = !!set.streak;
+  $('nickVal').textContent = nickname() || '정하기';
+  document.querySelectorAll('#themeSeg button').forEach(b => b.classList.toggle('on', b.dataset.theme === set.theme));
+  $('acctWrap').hidden = !sb;
+  $('alarmNote').textContent = LN ? '안드로이드 앱: 앱을 닫아도 정시에 알림이 와요.' : '아이폰 홈 화면 앱·브라우저는 앱을 열어 둔 동안만 알려 줘요.';
+}
+function renderOrder() {
+  const meds = sorted();
+  $('oList').innerHTML = meds.length ? meds.map((m, i) => `<div class="orderrow"><span class="nm">${esc(m.name)}</span>
+    <button data-act="up" data-id="${m.id}" ${i === 0 ? 'disabled' : ''} aria-label="${esc(m.name)} 위로">↑</button>
+    <button data-act="down" data-id="${m.id}" ${i === meds.length - 1 ? 'disabled' : ''} aria-label="${esc(m.name)} 아래로">↓</button></div>`).join('') : '<p class="muted" style="padding:16px">등록된 약이 없어요.</p>';
 }
 
-function check() {
-  const day = today(), hm = nowHM();
-  const due = S.meds.filter(m => m.time <= hm && !taken(day, m.id) && active(m, day));
-  const box = document.getElementById('alert');
-  box.style.display = due.length ? 'block' : 'none';
-  box.textContent = due.length ? '⏰ 약 먹을 시간: ' + due.map(m => m.name + ' (' + m.time + ')').join(', ') : '';
-  due.forEach(m => {
-    const key = day + m.id;
-    if (alerted[key]) return;
-    alerted[key] = 1;
-    try { if (window.Notification && Notification.permission === 'granted') new Notification('약 먹을 시간', { body: m.name }); } catch (e) {}
-    try {
-      const c = new AudioContext(), o = c.createOscillator();
-      o.connect(c.destination); o.frequency.value = 880; o.start(); o.stop(c.currentTime + 0.4);
-    } catch (e) {}
+// ===== 약 추가·수정 =====
+const PILL = '<svg viewBox="0 0 48 48" width="96" height="96"><g fill="none" stroke="#fff" stroke-width="1.5" opacity=".9"><path d="M9 15V9h6M33 9h6v6M39 33v6h-6M15 39H9v-6"/></g><rect x="9" y="19" width="30" height="12" rx="6" fill="#f9855c"/><path d="M24 19h9a6 6 0 010 12h-9z" fill="#f0ece6"/><path d="M24 22v6M21 25h6" stroke="#fff" stroke-width="1.5"/></svg>';
+function openEdit(id) {
+  const m = S.meds.find(x => x.id === id);
+  draft = m ? JSON.parse(JSON.stringify(m)) : { id: null, name: '', type: 'week', days: [], start: today(), every: 2, times: ['08:00'], memo: '', photo: '' };
+  go('edit');
+}
+function renderEdit() {
+  const d = draft; if (!d) return go('home');
+  $('s-edit').innerHTML = `<div class="editbar"><button class="iconbtn" data-act="back" aria-label="뒤로">‹</button><button class="link" data-act="save">저장</button></div>
+  <button class="photo" data-act="photo" aria-label="약 사진 고르기">${d.photo ? `<img src="${d.photo}" alt="약 사진">` : PILL}</button>
+  <h3>약 이름을 알려주세요</h3><input class="field" data-f="name" value="${esc(d.name)}" placeholder="약 이름" maxlength="60" aria-label="약 이름" autocomplete="off">
+  <h3>약 복용 타입을 선택해주세요</h3>
+  <div class="seg"><button data-act="type" data-v="week" class="${d.type === 'week' ? 'on' : ''}">요일별로</button><button data-act="type" data-v="cycle" class="${d.type === 'cycle' ? 'on' : ''}">주기적으로</button></div>
+  ${d.type === 'week' ? `<h3>복용 요일을 선택해주세요</h3><div class="days">${DOW.map((w, i) => `<button class="daybtn ${d.days.includes(i) ? 'on' : ''}" data-act="day" data-v="${i}" aria-pressed="${d.days.includes(i)}">${w}</button>`).join('')}</div>`
+  : `<h3>약 복용 시작 날짜와 주기를 선택해주세요</h3><div class="two">
+    <label class="pick">시작 ${d.start.slice(5).replace('-', '.')}.<input type="date" data-f="start" value="${d.start}" aria-label="시작 날짜"></label>
+    <label class="pick">${d.every === 1 ? '매일' : d.every + '일마다'}<select data-f="every" aria-label="복용 주기">${Array.from({ length: 30 }, (_, i) => `<option value="${i + 1}" ${d.every === i + 1 ? 'selected' : ''}>${i + 1 === 1 ? '매일' : (i + 1) + '일마다'}</option>`).join('')}</select></label></div>`}
+  <h3>하루에 몇 번 복용하세요? <span class="accent">${d.times.length}번</span></h3>
+  ${d.times.map((t, i) => `<div class="timerow"><span class="muted">복용시간 ${i + 1}</span><span class="tv">${fmtT(t)}</span><input type="time" data-f="time" data-i="${i}" value="${t}" aria-label="복용시간 ${i + 1}">${d.times.length > 1 ? `<button class="x" data-act="deltime" data-i="${i}" aria-label="복용시간 ${i + 1} 삭제">×</button>` : '<span style="width:44px"></span>'}</div>`).join('')}
+  <button class="primary" data-act="addtime">복용 시간 추가</button>
+  <textarea class="field" data-f="memo" rows="5" maxlength="500" placeholder="약에 대한 메모를 입력하세요" aria-label="메모">${esc(d.memo)}</textarea>
+  ${d.id ? '<button class="danger" data-act="del">약 삭제</button>' : ''}`;
+}
+function saveDraft() {
+  const d = draft, name = d.name.trim();
+  if (!name) return toast('약 이름을 입력해 주세요.');
+  if (d.type === 'week' && !d.days.length) return toast('복용 요일을 하나 이상 골라 주세요.');
+  d.times = [...new Set(d.times.filter(isTime))].sort();
+  if (!d.times.length) return toast('복용 시간을 정해 주세요.');
+  const m = normMed({ ...d, name, id: d.id || 'new' }, 0, {}); // 새 약은 id가 아직 없어서 임시값으로 검증
+  if (d.id) { const i = S.meds.findIndex(x => x.id === d.id); m.order = S.meds[i].order; m.added = S.meds[i].added; S.meds[i] = m; }
+  else { m.id = uuid(); m.added = today(); m.order = S.meds.reduce((a, x) => Math.max(a, x.order), -1) + 1; S.meds.push(m); try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {} }
+  save(); draft = null; go('home');
+}
+function toast(t) { let b = $('toast'); if (!b) { b = document.createElement('div'); b.id = 'toast'; b.setAttribute('role', 'alert'); b.style.cssText = 'position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top));transform:translateX(-50%);background:#f0605d;color:#fff;padding:12px 18px;border-radius:14px;z-index:20;font-weight:600;max-width:90%'; document.body.appendChild(b); } b.textContent = t; b.hidden = false; clearTimeout(b._t); b._t = setTimeout(() => { b.hidden = true; }, 2600); }
+function photoFromFile(f) { // 128px 정사각형 썸네일로 줄여 저장
+  const img = new Image(), url = URL.createObjectURL(f);
+  img.onload = () => {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const s = Math.min(img.width, img.height);
+    c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 128, 128);
+    draft.photo = c.toDataURL('image/jpeg', 0.7); URL.revokeObjectURL(url); renderEdit();
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); toast('사진을 열지 못했어요.'); };
+  img.src = url;
+}
+
+// ===== 이벤트 =====
+let delAsk = null;
+document.addEventListener('click', e => {
+  const g = e.target.closest('[data-go]'); if (g) return go(g.dataset.go);
+  const t = e.target.closest('[data-theme]'); if (t && t.closest('#themeSeg')) { set.theme = t.dataset.theme; saveSet(); applyTheme(); return renderSet(); }
+  const a = e.target.closest('[data-act]'); if (!a) return;
+  const id = a.dataset.id, v = a.dataset.v;
+  switch (a.dataset.act) {
+    case 'chip': { const m = S.meds.find(x => x.id === id), k = id + '@' + a.dataset.t, d = a.dataset.d;
+      if (!m || d > today()) return;
+      S.log[d] = S.log[d] || {}; if (S.log[d][k]) delete S.log[d][k]; else S.log[d][k] = true;
+      save(); render(); break; }
+    case 'add': openEdit(null); break;
+    case 'edit': openEdit(id); break;
+    case 'back': draft = null; go(screen === 'order' ? 'set' : 'home'); break;
+    case 'save': saveDraft(); break;
+    case 'type': draft.type = v; renderEdit(); break;
+    case 'day': { const i = +v, p = draft.days.indexOf(i); if (p < 0) draft.days.push(i); else draft.days.splice(p, 1); renderEdit(); break; }
+    case 'addtime': { const free = ['08:00', '12:30', '19:00', '22:00', '06:00', '15:00'].find(t => !draft.times.includes(t)) || '09:30'; draft.times.push(free); renderEdit(); break; }
+    case 'deltime': draft.times.splice(+a.dataset.i, 1); renderEdit(); break;
+    case 'photo': $('photoin').click(); break;
+    case 'del':
+      if (delAsk !== draft.id) { delAsk = draft.id; a.textContent = '정말 삭제할까요? 한 번 더 누르세요'; setTimeout(() => { delAsk = null; if (a.isConnected) a.textContent = '약 삭제'; }, 3500); return; }
+      S.meds = S.meds.filter(m => m.id !== draft.id);
+      Object.values(S.log).forEach(l => Object.keys(l).forEach(k => { if (k.startsWith(draft.id + '@')) delete l[k]; }));
+      delAsk = null; draft = null; save(); go('home'); break;
+    case 'rprev': recView.setMonth(recView.getMonth() - 1); renderRec(); break;
+    case 'rnext': recView.setMonth(recView.getMonth() + 1); renderRec(); break;
+    case 'rday': recSel = a.dataset.d; renderRec(); break;
+    case 'sprev': statView.setMonth(statView.getMonth() - 1); renderStats(); break;
+    case 'snext': statView.setMonth(statView.getMonth() + 1); renderStats(); break;
+    case 'nick': nickFromSet = true; $('nickin').value = nickname(); $('nickBack').hidden = false; go('nick'); break;
+    case 'nickback': nickFromSet = false; go('set'); break;
+    case 'up': case 'down': { const L = sorted(), i = L.findIndex(m => m.id === id), j = i + (a.dataset.act === 'up' ? -1 : 1);
+      if (j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; L.forEach((m, n) => { m.order = n; }); save(); renderOrder(); break; }
+  }
+});
+document.addEventListener('input', e => { const f = e.target.dataset.f; if (f === 'name' || f === 'memo') draft[f] = e.target.value; });
+document.addEventListener('change', e => {
+  const t = e.target, f = t.dataset.f;
+  if (f === 'time' && t.value) { draft.times[+t.dataset.i] = t.value; renderEdit(); }
+  else if (f === 'start' && isDate(t.value)) { draft.start = t.value; renderEdit(); }
+  else if (f === 'every') { draft.every = +t.value; renderEdit(); }
+  else if (t.id === 'photoin' && t.files[0]) { photoFromFile(t.files[0]); t.value = ''; }
+  else if (t.id === 'setAlarm') { set.alarm = t.checked; saveSet(); planAlarms(); checkLate(); if (t.checked) { try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e2) {} } }
+  else if (t.id === 'setStreak') { set.streak = t.checked; saveSet(); }
+});
+function applyTheme() {
+  const t = set.theme === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : set.theme;
+  document.documentElement.dataset.theme = t;
+  document.querySelector('meta[name=theme-color]').content = t === 'light' ? '#f4f4f6' : '#111113';
+}
+matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (set.theme === 'system') applyTheme(); });
+
+// ===== 알림 =====
+const alerted = {};
+function lateList() {
+  if (!set.alarm) return [];
+  const d = today(), hm = nowHM(), out = [];
+  S.meds.forEach(m => { if (isDue(m, d)) m.times.forEach(t => { if (t <= hm && !taken(d, m, t)) out.push({ m, t }); }); });
+  return out;
+}
+function checkLate() {
+  const late = lateList(), box = $('lateBox');
+  box.hidden = !late.length || screen !== 'home';
+  box.textContent = late.length ? '⏰ 먹을 시간이 지났어요: ' + late.map(x => x.m.name + ' ' + fmtT(x.t)).join(', ') : '';
+  if (sb && !user) return;
+  late.forEach(({ m, t }) => {
+    const key = today() + m.id + t; if (alerted[key]) return; alerted[key] = 1;
+    try { if (window.Notification && Notification.permission === 'granted') new Notification('약 먹을 시간', { body: m.name + ' ' + fmtT(t) }); } catch (e) {}
+    try { const c = new AudioContext(), o = c.createOscillator(); o.connect(c.destination); o.frequency.value = 880; o.start(); o.stop(c.currentTime + 0.4); } catch (e) {}
   });
 }
-
-document.getElementById('add').addEventListener('submit', e => {
-  e.preventDefault();
-  const name = document.getElementById('n').value.trim();
-  if (!name) return;
-  S.meds.push({ id: uuid(), name, time: document.getElementById('t').value, added: today() });
-  save(); document.getElementById('n').value = '';
-  try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
-  render(); check();
-});
-
-document.getElementById('list').addEventListener('change', e => {
-  const m = S.meds.find(x => x.id === e.target.dataset.time);
-  if (m && e.target.value) { m.time = e.target.value; delete alerted[today() + m.id]; save(); render(); check(); }
-});
-
-document.querySelector('.cal').addEventListener('click', e => {
-  const d = e.target.closest('[data-day]'), t = e.target.closest('[data-cal]');
-  if (d) sel = d.dataset.day;
-  else if (t) { S.log[sel] = S.log[sel] || {}; S.log[sel][t.dataset.cal] = !S.log[sel][t.dataset.cal]; save(); render(); check(); return; }
-  else if (e.target.id === 'prev') view.setMonth(view.getMonth() - 1);
-  else if (e.target.id === 'next') view.setMonth(view.getMonth() + 1);
-  else return;
-  renderCal();
-});
-
-document.getElementById('list').addEventListener('click', e => {
-  const t = e.target.closest('[data-take]'), x = e.target.closest('[data-del]');
-  if (t) {
-    const day = today(), id = t.dataset.take;
-    S.log[day] = S.log[day] || {};
-    S.log[day][id] = !S.log[day][id]; // 다시 누르면 취소
-    save(); render(); check();
-  } else if (x && confirmDel(x.dataset.del)) {
-    render(); check();
-  }
-});
-
-// 삭제는 두 번 눌러야 지워짐 (confirm()은 막혀 있음)
-let pending = null;
-function confirmDel(id) {
-  if (pending !== id) {
-    pending = id;
-    const b = document.querySelector(`[data-del="${id}"]`);
-    b.textContent = '정말?';
-    setTimeout(() => { if (pending === id) { pending = null; render(); } }, 3000);
-    return false;
-  }
-  S.meds = S.meds.filter(m => m.id !== id);
-  Object.values(S.log).forEach(l => delete l[id]);
-  save(); pending = null;
-  return true;
-}
-
-document.getElementById('bkcopy').addEventListener('click', async () => {
-  const box = document.getElementById('bk'), msg = document.getElementById('bkmsg');
-  box.value = JSON.stringify(S); box.select();
-  msg.textContent = '위 글이 백업이에요. 복사가 안 되면 길게 눌러 직접 복사하세요.';
-  try { await navigator.clipboard.writeText(box.value); msg.textContent = '복사했어요. 메모장 등에 붙여넣어 보관하세요.'; }
-  catch (e) { msg.textContent = '자동 복사가 막혔어요. 위 글을 길게 눌러 직접 복사하세요.'; }
-});
-// 폰 공유 창: 카톡 나에게 보내기·드라이브 등으로 바로 보관
-const SH = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Share;
-if (SH || navigator.share) document.getElementById('bkshare').hidden = false;
-document.getElementById('bkshare').addEventListener('click', async () => {
-  const text = JSON.stringify(S), msg = document.getElementById('bkmsg');
-  try {
-    if (SH) await SH.share({ title: '약 체크 백업', text, dialogTitle: '백업 보관할 곳 고르기' });
-    else await navigator.share({ title: '약 체크 백업', text });
-  } catch (e) { msg.textContent = '공유를 취소했거나 열지 못했어요. "백업 복사"를 써 보세요.'; }
-});
-document.getElementById('bkrestore').addEventListener('click', () => {
-  const msg = document.getElementById('bkmsg');
-  try {
-    const x = clean(JSON.parse(document.getElementById('bk').value));
-    if (!x.meds.length) { msg.textContent = '복원할 약이 없어요. 백업 글이 맞는지 확인하세요.'; return; }
-    S = x; save(); render(); check(); msg.textContent = '복원했어요 (약 ' + x.meds.length + '개).';
-  } catch (e) { msg.textContent = '백업 글을 읽지 못했어요. 처음부터 끝까지 붙여넣었는지 확인하세요.'; }
-});
-
-// 앱(Capacitor)에서만: 폰 알림을 매일 같은 시간에 예약. 앱을 닫아도 울림.
-// shortcut: 이미 먹은 날에도 알림은 옴, 필요하면 오늘 것만 취소하는 로직 추가
+// 앱(Capacitor)에서만: 폰 알림 예약. 앱을 닫아도 울림.
+// shortcut: 이미 먹은 날에도 알림은 옴. 주기 약은 앞으로 21번만 예약하니 앱을 3주 넘게 안 열면 멈춤.
 const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
-async function schedule() {
+async function planAlarms() {
   if (!LN) return;
   try {
     const pend = await LN.getPending();
     if (pend.notifications.length) await LN.cancel({ notifications: pend.notifications.map(n => ({ id: n.id })) });
-    if (!S.meds.length) return;
-    const p = await LN.requestPermissions();
-    if (p.display !== 'granted') return;
-    try { // 안드로이드 12+: 정확한 알람 권한이 꺼져 있으면 설정 화면을 한 번 띄움
-      const ex = await LN.checkExactNotificationSetting();
-      if (ex.exact_alarm !== 'granted' && !localStorage.getItem('exact-asked')) { localStorage.setItem('exact-asked', '1'); await LN.changeExactNotificationSetting(); }
-    } catch (e) {}
-    await LN.schedule({ notifications: S.meds.map((m, i) => {
-      const [h, mi] = m.time.split(':').map(Number);
-      return { id: i + 1, title: '💊 약 먹을 시간', body: m.name, schedule: { on: { hour: h, minute: mi }, allowWhileIdle: true } };
-    }) });
+    if (!set.alarm || !S.meds.length) return;
+    const items = [], now = new Date();
+    S.meds.forEach(m => m.times.forEach(t => {
+      const [h, mi] = t.split(':').map(Number), body = m.name + ' · ' + fmtT(t);
+      const add = schedule => items.push({ title: '💊 약 먹을 시간', body, schedule: Object.assign({ allowWhileIdle: true }, schedule) });
+      if (m.type === 'week') {
+        if (m.days.length === 7) add({ on: { hour: h, minute: mi } }); else m.days.forEach(dw => add({ on: { weekday: dw + 1, hour: h, minute: mi } }));
+      } else if (m.every === 1) add({ on: { hour: h, minute: mi } });
+      else { let n = 0; for (let k = 0; k < 400 && n < 21; k++) { const d = addDays(today(), k); if (!isDue(m, d)) continue; const at = new Date(parse(d).getTime()); at.setHours(h, mi, 0, 0); if (at > now) { add({ at }); n++; } } }
+    }));
+    if (!items.length) return;
+    const p = await LN.requestPermissions(); if (p.display !== 'granted') return;
+    try { const ex = await LN.checkExactNotificationSetting(); if (ex.exact_alarm !== 'granted' && !localStorage.getItem('exact-asked')) { localStorage.setItem('exact-asked', '1'); await LN.changeExactNotificationSetting(); } } catch (e) {}
+    await LN.schedule({ notifications: items.slice(0, 400).map((n, i) => Object.assign(n, { id: i + 1 })) });
   } catch (e) {}
 }
-const _save = save;
-save = () => { _save(); schedule(); if (user) { try { localStorage.setItem('med-dirty', '1'); } catch (e) {} queuePush(); } };
 
-// ===== 로그인·동기화 (Supabase) =====
+// ===== 백업 =====
+$('bkcopy').addEventListener('click', async () => {
+  const box = $('bk'), msg = $('bkmsg'); box.value = JSON.stringify(S); box.select();
+  msg.textContent = '위 글이 백업이에요. 복사가 안 되면 길게 눌러 직접 복사하세요.';
+  try { await navigator.clipboard.writeText(box.value); msg.textContent = '복사했어요. 메모장 등에 붙여넣어 보관하세요.'; } catch (e) {}
+});
+const SH = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Share;
+if (SH || navigator.share) $('bkshare').hidden = false;
+$('bkshare').addEventListener('click', async () => {
+  const text = JSON.stringify(S);
+  try { if (SH) await SH.share({ title: '약 체크 백업', text, dialogTitle: '백업 보관할 곳 고르기' }); else await navigator.share({ title: '약 체크 백업', text }); }
+  catch (e) { $('bkmsg').textContent = '공유를 취소했거나 열지 못했어요. "백업 복사"를 써 보세요.'; }
+});
+$('bkrestore').addEventListener('click', () => {
+  const msg = $('bkmsg');
+  try {
+    const x = clean(JSON.parse($('bk').value));
+    if (!x.meds.length) { msg.textContent = '복원할 약이 없어요. 백업 글이 맞는지 확인하세요.'; return; }
+    S = x; save(); render(); msg.textContent = '복원했어요 (약 ' + x.meds.length + '개).';
+  } catch (e) { msg.textContent = '백업 글을 읽지 못했어요. 처음부터 끝까지 붙여넣었는지 확인하세요.'; }
+});
+
+// ===== 로그인 → 닉네임 → 메인 =====
 // 폰에 먼저 저장하고, 로그인하면 서버와 맞춘다. shortcut: 동시에 두 기기에서 고치면 마지막 저장이 이김.
 const cfg = window.MED_CONFIG;
-const sb = (window.supabase && cfg && cfg.url) ? window.supabase.createClient(cfg.url, cfg.key, { auth: { flowType: 'pkce', detectSessionInUrl: true } }) : null;
+const sb = window.__sbMock || ((window.supabase && cfg && cfg.url) ? window.supabase.createClient(cfg.url, cfg.key, { auth: { flowType: 'pkce', detectSessionInUrl: true } }) : null);
 let user = null, pushing = false, again = false;
-const $ = id => document.getElementById(id);
-const say = t => { $('acctmsg').textContent = t; };
+const say = t => { $('acctmsg').textContent = t; $('lmsg').textContent = t; };
 const errText = e => /Invalid login/i.test(e.message) ? '이메일이나 비밀번호가 맞지 않아요. 가입 전이면 "처음이면 가입"을 눌러 주세요.'
   : /already registered|already been registered/i.test(e.message) ? '이미 가입한 이메일이에요. 로그인을 눌러 주세요.'
   : /Email not confirmed/i.test(e.message) ? '받은 편지함의 확인 메일을 먼저 눌러 주세요.'
   : /rate limit/i.test(e.message) ? '메일을 너무 자주 보냈어요. 잠시 뒤에 다시 해 주세요.'
   : /fetch|network/i.test(e.message) ? '인터넷이 연결되어 있지 않아요.' : e.message;
-
+const nickname = () => { if (!user) return ''; const n = user.user_metadata && user.user_metadata.nickname; return typeof n === 'string' ? n : ''; };
+function route() { if (!sb) return go('home'); if (!user) return go('login'); if (!nickname()) { nickFromSet = false; $('nickBack').hidden = true; return go('nick'); } go('home'); }
 async function fetchAll(table, cols) {
   let out = [];
   for (let i = 0; ; i += 1000) {
@@ -302,34 +612,34 @@ async function fetchAll(table, cols) {
     if (r.data.length < 1000) return out;
   }
 }
-const pullRaw = async () => ({ meds: await fetchAll('meds', 'id,name,time,added'), logs: await fetchAll('logs', 'med_id,day') });
+const pullRaw = async () => ({ meds: await fetchAll('meds', 'id,name,sched,added'), logs: await fetchAll('logs', 'med_id,day,slot') });
 function fromRemote(r) {
   const log = {};
-  r.logs.forEach(x => { (log[x.day] = log[x.day] || {})[x.med_id] = true; });
-  return clean({ meds: r.meds.map(m => ({ id: m.id, name: m.name, time: m.time, added: m.added })), log });
+  r.logs.forEach(x => { (log[x.day] = log[x.day] || {})[x.med_id + '@' + x.slot] = true; });
+  return clean({ meds: r.meds.map(m => Object.assign({}, m.sched || {}, { id: m.id, name: m.name, added: m.added })), log });
 }
+const medRow = m => ({ id: m.id, name: m.name, time: m.times[0], added: m.added, sched: { type: m.type, days: m.days, start: m.start, every: m.every, times: m.times, memo: m.memo, photo: m.photo, order: m.order } });
 function adoptUuids() { // 예전에 폰에서만 쓰던 약 id를 서버용 id로 바꿈
   S.meds.forEach(m => {
     if (isUuid(m.id)) return;
     const n = uuid();
-    Object.values(S.log).forEach(l => { if (m.id in l) { l[n] = l[m.id]; delete l[m.id]; } });
+    Object.values(S.log).forEach(l => Object.keys(l).forEach(k => { if (k.startsWith(m.id + '@')) { l[n + k.slice(m.id.length)] = l[k]; delete l[k]; } }));
     m.id = n;
   });
 }
 async function push() { // 서버를 폰 기록과 똑같이 맞춤
   adoptUuids();
-  const r = await pullRaw();
-  const ids = new Set(S.meds.map(m => m.id));
-  if (S.meds.length) { const u = await sb.from('meds').upsert(S.meds.map(m => ({ id: m.id, name: m.name, time: m.time, added: m.added || today() }))); if (u.error) throw u.error; }
+  const r = await pullRaw(), ids = new Set(S.meds.map(m => m.id));
+  if (S.meds.length) { const u = await sb.from('meds').upsert(S.meds.map(medRow)); if (u.error) throw u.error; }
   const gone = r.meds.filter(m => !ids.has(m.id)).map(m => m.id);
   if (gone.length) { const d = await sb.from('meds').delete().in('id', gone); if (d.error) throw d.error; }
-  const have = new Set(r.logs.map(x => x.med_id + '|' + x.day)), want = new Set();
-  Object.entries(S.log).forEach(([day, l]) => Object.entries(l).forEach(([id, v]) => { if (v && ids.has(id)) want.add(id + '|' + day); }));
-  const add = [...want].filter(k => !have.has(k)).map(k => { const [med_id, day] = k.split('|'); return { med_id, day }; });
+  const have = new Set(r.logs.map(x => x.med_id + '|' + x.day + '|' + x.slot)), want = new Set();
+  Object.entries(S.log).forEach(([day, l]) => Object.keys(l).forEach(k => { const [id, t] = k.split('@'); if (l[k] && ids.has(id)) want.add(id + '|' + day + '|' + t); }));
+  const add = [...want].filter(k => !have.has(k)).map(k => { const [med_id, day, slot] = k.split('|'); return { med_id, day, slot }; });
   if (add.length) { const i = await sb.from('logs').insert(add); if (i.error) throw i.error; }
   for (const k of [...have].filter(k => !want.has(k) && ids.has(k.split('|')[0]))) {
-    const [med_id, day] = k.split('|');
-    const d = await sb.from('logs').delete().eq('med_id', med_id).eq('day', day); if (d.error) throw d.error;
+    const [med_id, day, slot] = k.split('|');
+    const d = await sb.from('logs').delete().eq('med_id', med_id).eq('day', day).eq('slot', slot); if (d.error) throw d.error;
   }
   try { localStorage.removeItem('med-dirty'); } catch (e) {}
 }
@@ -342,32 +652,30 @@ async function queuePush() {
 }
 async function pull() { // 서버 기록을 폰으로 가져옴 (폰에 못 보낸 변경이 있으면 먼저 보냄)
   if (localStorage.getItem('med-dirty')) return queuePush();
-  try { S = fromRemote(await pullRaw()); _save(); schedule(); render(); check(); say('동기화됨 ✓'); }
+  try { S = fromRemote(await pullRaw()); _save(); planAlarms(); render(); say('동기화됨 ✓'); }
   catch (e) { say('서버에 연결하지 못했어요. 폰에 저장된 기록을 보여 줘요. (' + errText(e) + ')'); }
 }
 async function mergeLogin() { // 처음 로그인: 폰 기록과 서버 기록을 합침
-  const r = await pullRaw(), remote = fromRemote(r);
-  const key = m => m.name + '|' + m.time, byKey = new Map(remote.meds.map(m => [key(m), m]));
-  const map = {};
+  const remote = fromRemote(await pullRaw());
+  const key = m => m.name + '|' + m.times.join(','), byKey = new Map(remote.meds.map(m => [key(m), m])), map = {};
   S.meds.forEach(m => { const hit = byKey.get(key(m)); if (hit) map[m.id] = hit.id; else { remote.meds.push(m); map[m.id] = m.id; } });
-  Object.entries(S.log).forEach(([day, l]) => Object.entries(l).forEach(([id, v]) => { if (v && map[id]) (remote.log[day] = remote.log[day] || {})[map[id]] = true; }));
+  Object.entries(S.log).forEach(([day, l]) => Object.keys(l).forEach(k => { const [id, t] = k.split('@'); if (l[k] && map[id]) (remote.log[day] = remote.log[day] || {})[map[id] + '@' + t] = true; }));
   S = remote; _save();
-  await push(); schedule(); render(); check();
+  await push(); planAlarms();
 }
-function showUser(u) {
-  user = u; const on = !!u;
-  $('acctout').hidden = on; $('acctin').hidden = !on;
-  $('who').textContent = on ? u.email : '';
-  $('acctsum').textContent = on ? '☁ ' + u.email + ' · 동기화 켜짐' : '☁ 로그인하면 폰을 바꿔도 기록이 남아요';
+function showUser(u) { user = u; $('who').textContent = u ? (nickname() ? nickname() + ' · ' : '') + u.email : ''; }
+async function afterLogin(u, msg) {
+  showUser(u);
+  try { await mergeLogin(); say(msg); } catch (e) { say('로그인은 됐지만 동기화가 안 됐어요. (' + errText(e) + ')'); }
+  route();
 }
-if (!sb) { $('acct').hidden = true; } else {
+if (sb) {
   const creds = () => ({ email: $('em').value.trim(), password: $('pw').value });
   $('authform').addEventListener('submit', async e => {
     e.preventDefault(); say('로그인 중…');
     const { data, error } = await sb.auth.signInWithPassword(creds());
     if (error) return say(errText(error));
-    showUser(data.user); $('pw').value = '';
-    try { await mergeLogin(); say('로그인했어요. 기록을 합쳤어요 ✓'); } catch (e2) { say('로그인은 됐지만 동기화가 안 됐어요. (' + errText(e2) + ')'); }
+    $('pw').value = ''; afterLogin(data.user, '로그인했어요 ✓');
   });
   $('signup').addEventListener('click', async () => {
     const c = creds();
@@ -375,16 +683,25 @@ if (!sb) { $('acct').hidden = true; } else {
     say('가입 중…');
     const { data, error } = await sb.auth.signUp(c);
     if (error) return say(errText(error));
-    if (data.session) { showUser(data.user); $('pw').value = ''; try { await mergeLogin(); say('가입했어요 ✓'); } catch (e2) { say(errText(e2)); } }
+    if (data.session) { $('pw').value = ''; afterLogin(data.user, '가입했어요 ✓'); }
     else say('확인 메일을 보냈어요. 메일의 링크를 누른 뒤 여기서 로그인해 주세요. (스팸함도 확인)');
   });
   // 구글 로그인: 웹(아이폰 홈 화면 앱·브라우저)에서만. 안드로이드 앱 안 화면은 구글이 막음.
   const native = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
-  if (!native && /^https?:$/.test(location.protocol)) $('google').hidden = false;
+  if (!native && /^https?:$/.test(location.protocol)) { $('google').hidden = false; $('orline').hidden = false; }
   $('google').addEventListener('click', async () => {
     try { localStorage.setItem('med-oauth', '1'); } catch (e) {}
     const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
     if (error) say(errText(error));
+  });
+  $('nickform').addEventListener('submit', async e => {
+    e.preventDefault();
+    const n = $('nickin').value.trim().slice(0, 12);
+    if (!n) { $('nmsg').textContent = '닉네임을 입력해 주세요.'; return; }
+    $('nmsg').textContent = '저장 중…';
+    const { data, error } = await sb.auth.updateUser({ data: { nickname: n } });
+    if (error) { $('nmsg').textContent = errText(error); return; }
+    $('nmsg').textContent = ''; showUser(data.user); nickFromSet ? (nickFromSet = false, go('set')) : route();
   });
   $('syncnow').addEventListener('click', () => { say('동기화 중…'); pull(); });
   let outAsk = false;
@@ -393,23 +710,25 @@ if (!sb) { $('acct').hidden = true; } else {
     outAsk = false; $('logout').textContent = '로그아웃';
     try { if (localStorage.getItem('med-dirty')) await push(); } catch (e) { say('아직 서버에 못 보낸 기록이 있어요. 인터넷 연결 후 다시 눌러 주세요.'); return; }
     await sb.auth.signOut(); showUser(null);
-    S = { meds: [], log: {} }; _save(); schedule(); render(); check(); say('로그아웃했어요.');
-  });
-  sb.auth.getSession().then(async ({ data }) => {
-    if (!data.session) return;
-    showUser(data.session.user);
-    let first = false; try { first = localStorage.getItem('med-oauth') === '1'; localStorage.removeItem('med-oauth'); } catch (e) {}
-    if (first) { try { await mergeLogin(); say('구글로 로그인했어요. 기록을 합쳤어요 ✓'); } catch (e) { say('로그인은 됐지만 동기화가 안 됐어요. (' + errText(e) + ')'); } }
-    else pull();
+    S = { meds: [], log: {} }; _save(); planAlarms(); say(''); route();
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && user) pull(); });
+  sb.auth.getSession().then(async ({ data }) => {
+    if (!data.session) return route();
+    showUser(data.session.user);
+    let first = false; try { first = localStorage.getItem('med-oauth') === '1'; localStorage.removeItem('med-oauth'); } catch (e) {}
+    if (first) return afterLogin(data.session.user, '구글로 로그인했어요 ✓');
+    route(); pull();
+  }).catch(() => route());
 }
+
+// ===== 시작 =====
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
-render(); check(); schedule();
-setInterval(() => { check(); }, 15000);
-// 날짜가 바뀌면 화면 새로 그림
+applyTheme(); planAlarms();
+go('load'); if (!sb) route();
+setInterval(() => { if (screen === 'home') render(); else checkLate(); }, 30000);
 let lastDay = today();
-setInterval(() => { if (today() !== lastDay) { if (sel === lastDay) sel = today(); lastDay = today(); for (const k in alerted) delete alerted[k]; view = new Date(); view.setDate(1); render(); check(); } }, 30000);
+setInterval(() => { if (today() !== lastDay) { if (recSel === lastDay) recSel = today(); lastDay = today(); render(); } }, 30000);
 </script>
 </body>
 </html>

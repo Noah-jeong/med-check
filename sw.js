@@ -1,5 +1,5 @@
 // 오프라인에서도 열리게 화면 파일만 저장해 둔다.
-const C = 'med-v2', F = ['./index.html', './manifest.webmanifest', './supabase.js', './config.js', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+const C = 'med-v3', F = ['./index.html', './manifest.webmanifest', './supabase.js', './config.js', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(F)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
