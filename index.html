@@ -614,7 +614,9 @@ document.addEventListener('click', e => {
     case 'sprev': statView.setMonth(statView.getMonth() - 1); renderStats(); break;
     case 'snext': statView.setMonth(statView.getMonth() + 1); renderStats(); break;
     case 'nick': nickFromSet = true; $('nickin').value = nickname(); $('nickBack').hidden = false; go('nick'); break;
-    case 'approve': { a.disabled = true; sb.rpc('set_approval', { uid: id, ok: a.dataset.ok === '1' }).then(r => { if (r.error) say('승인하지 못했어요. (' + errText(r.error) + ')'); loadAdmin(); }); break; }
+    case 'approve': {
+      if (a.dataset.ok === '0' && !a.dataset.ask) { a.dataset.ask = '1'; a.textContent = '정말 취소?'; setTimeout(() => { if (a.isConnected) { delete a.dataset.ask; a.textContent = '취소'; } }, 4000); break; } // 승인 취소는 두 번 눌러야 함
+      a.disabled = true; sb.rpc('set_approval', { uid: id, ok: a.dataset.ok === '1' }).then(r => { if (r.error) say('승인하지 못했어요. (' + errText(r.error) + ')'); loadAdmin(); }); break; }
     case 'nickback': nickFromSet = false; go('set'); break;
     case 'up': case 'down': { const L = sorted(), i = L.findIndex(m => m.id === id), j = i + (a.dataset.act === 'up' ? -1 : 1);
       if (j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; L.forEach((m, n) => { m.order = n; }); save(); renderOrder(); break; }
@@ -658,7 +660,7 @@ function checkLate() {
 // shortcut: 이미 먹은 날에도 알림은 옴. 주기 약은 앞으로 21번만 예약하니 앱을 3주 넘게 안 열면 멈춤.
 const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
 // ===== 앱을 닫아도 오는 알림 (웹 푸시: 아이폰 홈 화면 앱, 크롬 등) =====
-const APP_VER = '15'; // sw.js의 캐시 번호와 같이 올림. 폰이 어느 화면을 쓰는지 확인하는 용도
+const APP_VER = '16'; // sw.js의 캐시 번호와 같이 올림. 폰이 어느 화면을 쓰는지 확인하는 용도
 let pushActive = false; // 이 기기가 푸시를 받는 중이면 앱 안 팝업은 건너뜀(두 번 울림 방지)
 const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
