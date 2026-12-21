@@ -246,6 +246,7 @@ textarea.field { resize: vertical; min-height: 130px; margin-top: 8px; }
     <div class="btns"><button class="btn ghost" id="pushtoggle"></button><button class="btn ghost" id="pushtest" hidden>테스트 알림 보내기</button></div>
   </div>
   <p class="note" id="alarmNote" style="margin-top:18px"></p>
+  <p class="note" id="ver" style="opacity:.6"></p>
 </section>
 
 <section class="screen" id="s-order" hidden>
@@ -439,6 +440,7 @@ function renderSet() {
   document.querySelectorAll('#themeSeg button').forEach(b => b.classList.toggle('on', b.dataset.theme === set.theme));
   $('acctWrap').hidden = !sb;
   pushUI();
+  $('ver').textContent = '화면 버전 ' + APP_VER;
   $('alarmNote').textContent = LN ? '안드로이드 앱: 앱을 닫아도 정시에 알림이 와요.' : '앱을 열어 둔 동안은 알려 줘요. 닫은 뒤에도 받으려면 위 "앱을 닫아도 알림 받기"를 켜세요(로그인 필요).';
 }
 function renderOrder() {
@@ -642,6 +644,7 @@ function checkLate() {
 // shortcut: 이미 먹은 날에도 알림은 옴. 주기 약은 앞으로 21번만 예약하니 앱을 3주 넘게 안 열면 멈춤.
 const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
 // ===== 앱을 닫아도 오는 알림 (웹 푸시: 아이폰 홈 화면 앱, 크롬 등) =====
+const APP_VER = '14'; // sw.js의 캐시 번호와 같이 올림. 폰이 어느 화면을 쓰는지 확인하는 용도
 let pushActive = false; // 이 기기가 푸시를 받는 중이면 앱 안 팝업은 건너뜀(두 번 울림 방지)
 const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
