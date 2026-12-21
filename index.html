@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2563eb">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="약 체크">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>약 먹었나 체크</title>
+<meta name="claude:search" content="A simple daily pill reminder and checklist. Add a medicine with a time, tap to mark it taken, see an in-page alert when the time passes, and view the last 7 days. Mobile-friendly, saved in the browser. Also called medication tracker or pill reminder.">
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; background: #f4f6f8; color: #1d2733; }
+main { max-width: 480px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+h1 { font-size: 1.3rem; margin: 0 0 12px; }
+h2 { font-size: 1rem; margin: 20px 0 8px; }
+.card { background: #fff; border-radius: 12px; padding: 12px; margin-bottom: 8px; display: flex; align-items: center; gap: 12px; box-shadow: 0 1px 3px #0001; }
+.card.done { opacity: .55; }
+.info { flex: 1; min-width: 0; }
+.name { font-weight: 600; overflow-wrap: anywhere; }
+.time { color: #667; font-size: .9rem; }
+button { font: inherit; border: 0; border-radius: 10px; padding: 10px 14px; cursor: pointer; background: #2563eb; color: #fff; }
+button.ghost { background: #e5e9ee; color: #1d2733; padding: 10px 12px; min-height: 44px; }
+button:disabled { opacity: .5; }
+button:focus-visible, input:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
+input[type=time].edit { padding: 4px 6px; border-radius: 8px; margin-top: 2px; }
+.card.done button.take { background: #16a34a; }
+form { display: flex; gap: 8px; flex-wrap: wrap; }
+input { font: inherit; padding: 10px; border: 1px solid #ccd; border-radius: 10px; min-width: 0; }
+input[type=text] { flex: 1 1 140px; }
+#alert { display: none; background: #dc2626; color: #fff; border-radius: 12px; padding: 12px; margin-bottom: 12px; font-weight: 600; }
+.dot { width: 22px; height: 22px; border-radius: 50%; background: #dde2e8; margin: auto; }
+.dot.ok { background: #16a34a; }
+.dot.miss { background: #f59e0b; }
+.cal { background:#fff; border-radius:12px; padding:12px; box-shadow:0 1px 3px #0001; }
+.calhead { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; font-weight:600; }
+.grid { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; text-align:center; }
+.grid .w { font-size:.75rem; color:#667; }
+.day { min-height:44px; aspect-ratio:1; border-radius:10px; background:#f1f3f6; padding:0; color:#1d2733; font-size:.85rem; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; }
+.day.ok { background:#bbf7d0; } .day.part { background:#fde68a; } .day.miss { background:#fecaca; }
+.day.sel { outline:2px solid #2563eb; } .day.today { font-weight:700; }
+.day.blank { background:none; visibility:hidden; }
+.day small { font-size:.7rem; line-height:1; }
+#sel { margin-top:10px; }
+.note { color: #556; font-size: .9rem; margin-top: 16px; }
+</style>
+</head>
+<body>
+<main>
+<h1>💊 오늘 약 체크</h1>
+<details id="acct" class="cal" style="margin-bottom:12px">
+  <summary id="acctsum" style="cursor:pointer;min-height:32px">☁ 로그인하면 폰을 바꿔도 기록이 남아요</summary>
+  <div id="acctout" style="margin-top:8px">
+    <button id="google" type="button" hidden style="margin-bottom:8px;width:100%;background:#fff;color:#1d2733;border:1px solid #ccd">Google로 계속하기</button>
+    <form id="authform" style="display:grid;gap:8px">
+      <input id="em" type="email" autocomplete="username" placeholder="이메일" aria-label="이메일" required>
+      <input id="pw" type="password" autocomplete="current-password" minlength="8" placeholder="비밀번호 (8자 이상)" aria-label="비밀번호" required>
+      <div style="display:flex;gap:8px"><button id="login">로그인</button><button type="button" class="ghost" id="signup">처음이면 가입</button></div>
+    </form>
+  </div>
+  <div id="acctin" hidden style="margin-top:8px">
+    <div id="who" class="name"></div>
+    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="ghost" id="syncnow">지금 동기화</button><button class="ghost" id="logout">로그아웃</button></div>
+  </div>
+  <p class="note" id="acctmsg" role="status" style="margin-bottom:0"></p>
+</details>
+<div id="alert" role="alert"></div>
+<div id="list"></div>
+
+<h2>약 추가</h2>
+<form id="add">
+  <input id="n" type="text" placeholder="약 이름" aria-label="약 이름" required>
+  <input id="t" type="time" value="08:00" aria-label="복용 시간" required>
+  <button>추가</button>
+</form>
+
+<h2>달력</h2>
+<div class="cal">
+  <div class="calhead"><button class="ghost" id="prev" aria-label="이전 달">◀</button><span id="ym"></span><button class="ghost" id="next" aria-label="다음 달">▶</button></div>
+  <div class="grid" id="grid"></div>
+  <div id="sel" aria-live="polite"></div>
+  <p class="note">초록=다 먹음 · 노랑=일부 · 빨강=안 먹음. 날짜를 누르면 그날 기록을 고칠 수 있어요.</p>
+</div>
+
+<h2>백업</h2>
+<div class="cal">
+  <p class="note" style="margin-top:0">앱을 지우면 기록도 사라져요. 복사한 글을 메모장·카톡에 보관해 두세요.</p>
+  <textarea id="bk" rows="3" aria-label="백업 내용" placeholder="복원할 때 여기에 붙여넣기" style="width:100%;font:inherit;padding:8px;border:1px solid #ccd;border-radius:10px"></textarea>
+  <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button id="bkcopy">백업 복사</button><button id="bkshare" hidden>백업 공유(카톡·드라이브)</button><button class="ghost" id="bkrestore">붙여넣은 내용으로 복원</button></div>
+  <p class="note" id="bkmsg" role="status"></p>
+</div>
+
+<p class="note">안드로이드 앱은 닫아도 정시에 알림이 와요. 아이폰 홈 화면 앱·브라우저는 열어 둔 동안만 알려 줘요. 기록은 이 브라우저에만 저장돼요. 중요한 약은 폰 기본 알람도 같이 쓰세요.</p>
+</main>
+
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script>
+const K = 'med-app-v1';
+let S = { meds: [], log: {} };
+try { S = JSON.parse(localStorage.getItem(K)) || S; } catch (e) {}
+// 손상된 항목은 버림: 화면이 깨지거나 HTML이 섞이는 것을 막음 (백업 복원에도 같이 씀)
+function clean(x) {
+  if (!x || !Array.isArray(x.meds) || typeof x.log !== 'object' || !x.log || Array.isArray(x.log)) return { meds: [], log: {} };
+  x.meds = x.meds.filter(m => m && typeof m.id === 'string' && typeof m.name === 'string' && /^\d\d:\d\d$/.test(m.time));
+  return x;
+}
+S = clean(S);
+let save = () => { try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) {} };
+const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const today = () => ymd(new Date());
+const nowHM = () => new Date().toTimeString().slice(0, 5);
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)));
+const isUuid = x => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x);
+const active = (m, day) => (m.added || '0000') <= day; // 약을 등록하기 전 날짜는 세지 않음
+const taken = (day, id) => !!(S.log[day] && S.log[day][id]);
+const alerted = {}; // 오늘 이미 울린 약 (id+날짜)
+
+function render() {
+  const day = today();
+  const meds = [...S.meds].sort((a, b) => a.time.localeCompare(b.time));
+  document.getElementById('list').innerHTML = meds.length ? meds.map(m => {
+    const d = taken(day, m.id);
+    return `<div class="card ${d ? 'done' : ''}"><div class="info"><div class="name">${esc(m.name)}</div><input class="edit" type="time" value="${m.time}" data-time="${m.id}" aria-label="${esc(m.name)} 복용 시간"></div>
+      <button class="take" data-take="${m.id}" aria-label="${esc(m.name)} ${d ? '먹음, 누르면 취소' : '먹었어요'}">${d ? '먹음 ✓' : '먹었어요'}</button>
+      <button class="ghost" data-del="${m.id}" aria-label="${esc(m.name)} 삭제">삭제</button></div>`;
+  }).join('') : '<p>등록된 약이 없어요. 아래에서 추가하세요.</p>';
+
+  renderCal();
+}
+
+let view = new Date(); view.setDate(1);
+let sel = today();
+function renderCal() {
+  const day = today(), y = view.getFullYear(), mo = view.getMonth();
+  document.getElementById('ym').textContent = y + '년 ' + (mo + 1) + '월';
+  const first = new Date(y, mo, 1).getDay(), last = new Date(y, mo + 1, 0).getDate();
+  let h = ['일','월','화','수','목','금','토'].map(w => `<div class="w">${w}</div>`).join('') + '<div class="day blank"></div>'.repeat(first);
+  for (let d = 1; d <= last; d++) {
+    const k = ymd(new Date(y, mo, d)), ms = S.meds.filter(m => active(m, k)), c = ms.filter(m => taken(k, m.id)).length;
+    let cls = '', mark = '', txt = '기록 없음';
+    if (ms.length && k <= day) {
+      if (c === ms.length) { cls = 'ok'; mark = '✓'; txt = '다 먹음'; }
+      else if (c) { cls = 'part'; mark = '△'; txt = c + '/' + ms.length + ' 먹음'; }
+      else if (k < day) { cls = 'miss'; mark = '✕'; txt = '안 먹음'; }
+    }
+    h += `<button class="day ${cls} ${k === sel ? 'sel' : ''} ${k === day ? 'today' : ''}" data-day="${k}" aria-label="${mo + 1}월 ${d}일 ${txt}" aria-pressed="${k === sel}">${d}<small>${mark}</small></button>`;
+  }
+  document.getElementById('grid').innerHTML = h;
+  const meds = [...S.meds].sort((a, b) => a.time.localeCompare(b.time));
+  document.getElementById('sel').innerHTML = `<h2>${sel}</h2>` + (sel > day ? '<p>아직 오지 않은 날이에요.</p>' : meds.filter(m => active(m, sel)).length ? meds.filter(m => active(m, sel)).map(m => {
+    const d = taken(sel, m.id);
+    return `<div class="card ${d ? 'done' : ''}"><div class="info"><div class="name">${esc(m.name)}</div><div class="time">${m.time}</div></div><button class="take" data-cal="${m.id}" aria-label="${esc(m.name)} ${d ? '먹음, 누르면 취소' : '먹었어요'}">${d ? '먹음 ✓' : '먹었어요'}</button></div>`;
+  }).join('') : '<p>이 날은 등록된 약이 없어요.</p>');
+}
+
+function check() {
+  const day = today(), hm = nowHM();
+  const due = S.meds.filter(m => m.time <= hm && !taken(day, m.id) && active(m, day));
+  const box = document.getElementById('alert');
+  box.style.display = due.length ? 'block' : 'none';
+  box.textContent = due.length ? '⏰ 약 먹을 시간: ' + due.map(m => m.name + ' (' + m.time + ')').join(', ') : '';
+  due.forEach(m => {
+    const key = day + m.id;
+    if (alerted[key]) return;
+    alerted[key] = 1;
+    try { if (window.Notification && Notification.permission === 'granted') new Notification('약 먹을 시간', { body: m.name }); } catch (e) {}
+    try {
+      const c = new AudioContext(), o = c.createOscillator();
+      o.connect(c.destination); o.frequency.value = 880; o.start(); o.stop(c.currentTime + 0.4);
+    } catch (e) {}
+  });
+}
+
+document.getElementById('add').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = document.getElementById('n').value.trim();
+  if (!name) return;
+  S.meds.push({ id: uuid(), name, time: document.getElementById('t').value, added: today() });
+  save(); document.getElementById('n').value = '';
+  try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
+  render(); check();
+});
+
+document.getElementById('list').addEventListener('change', e => {
+  const m = S.meds.find(x => x.id === e.target.dataset.time);
+  if (m && e.target.value) { m.time = e.target.value; delete alerted[today() + m.id]; save(); render(); check(); }
+});
+
+document.querySelector('.cal').addEventListener('click', e => {
+  const d = e.target.closest('[data-day]'), t = e.target.closest('[data-cal]');
+  if (d) sel = d.dataset.day;
+  else if (t) { S.log[sel] = S.log[sel] || {}; S.log[sel][t.dataset.cal] = !S.log[sel][t.dataset.cal]; save(); render(); check(); return; }
+  else if (e.target.id === 'prev') view.setMonth(view.getMonth() - 1);
+  else if (e.target.id === 'next') view.setMonth(view.getMonth() + 1);
+  else return;
+  renderCal();
+});
+
+document.getElementById('list').addEventListener('click', e => {
+  const t = e.target.closest('[data-take]'), x = e.target.closest('[data-del]');
+  if (t) {
+    const day = today(), id = t.dataset.take;
+    S.log[day] = S.log[day] || {};
+    S.log[day][id] = !S.log[day][id]; // 다시 누르면 취소
+    save(); render(); check();
+  } else if (x && confirmDel(x.dataset.del)) {
+    render(); check();
+  }
+});
+
+// 삭제는 두 번 눌러야 지워짐 (confirm()은 막혀 있음)
+let pending = null;
+function confirmDel(id) {
+  if (pending !== id) {
+    pending = id;
+    const b = document.querySelector(`[data-del="${id}"]`);
+    b.textContent = '정말?';
+    setTimeout(() => { if (pending === id) { pending = null; render(); } }, 3000);
+    return false;
+  }
+  S.meds = S.meds.filter(m => m.id !== id);
+  Object.values(S.log).forEach(l => delete l[id]);
+  save(); pending = null;
+  return true;
+}
+
+document.getElementById('bkcopy').addEventListener('click', async () => {
+  const box = document.getElementById('bk'), msg = document.getElementById('bkmsg');
+  box.value = JSON.stringify(S); box.select();
+  msg.textContent = '위 글이 백업이에요. 복사가 안 되면 길게 눌러 직접 복사하세요.';
+  try { await navigator.clipboard.writeText(box.value); msg.textContent = '복사했어요. 메모장 등에 붙여넣어 보관하세요.'; }
+  catch (e) { msg.textContent = '자동 복사가 막혔어요. 위 글을 길게 눌러 직접 복사하세요.'; }
+});
+// 폰 공유 창: 카톡 나에게 보내기·드라이브 등으로 바로 보관
+const SH = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Share;
+if (SH || navigator.share) document.getElementById('bkshare').hidden = false;
+document.getElementById('bkshare').addEventListener('click', async () => {
+  const text = JSON.stringify(S), msg = document.getElementById('bkmsg');
+  try {
+    if (SH) await SH.share({ title: '약 체크 백업', text, dialogTitle: '백업 보관할 곳 고르기' });
+    else await navigator.share({ title: '약 체크 백업', text });
+  } catch (e) { msg.textContent = '공유를 취소했거나 열지 못했어요. "백업 복사"를 써 보세요.'; }
+});
+document.getElementById('bkrestore').addEventListener('click', () => {
+  const msg = document.getElementById('bkmsg');
+  try {
+    const x = clean(JSON.parse(document.getElementById('bk').value));
+    if (!x.meds.length) { msg.textContent = '복원할 약이 없어요. 백업 글이 맞는지 확인하세요.'; return; }
+    S = x; save(); render(); check(); msg.textContent = '복원했어요 (약 ' + x.meds.length + '개).';
+  } catch (e) { msg.textContent = '백업 글을 읽지 못했어요. 처음부터 끝까지 붙여넣었는지 확인하세요.'; }
+});
+
+// 앱(Capacitor)에서만: 폰 알림을 매일 같은 시간에 예약. 앱을 닫아도 울림.
+// shortcut: 이미 먹은 날에도 알림은 옴, 필요하면 오늘 것만 취소하는 로직 추가
+const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
+async function schedule() {
+  if (!LN) return;
+  try {
+    const pend = await LN.getPending();
+    if (pend.notifications.length) await LN.cancel({ notifications: pend.notifications.map(n => ({ id: n.id })) });
+    if (!S.meds.length) return;
+    const p = await LN.requestPermissions();
+    if (p.display !== 'granted') return;
+    try { // 안드로이드 12+: 정확한 알람 권한이 꺼져 있으면 설정 화면을 한 번 띄움
+      const ex = await LN.checkExactNotificationSetting();
+      if (ex.exact_alarm !== 'granted' && !localStorage.getItem('exact-asked')) { localStorage.setItem('exact-asked', '1'); await LN.changeExactNotificationSetting(); }
+    } catch (e) {}
+    await LN.schedule({ notifications: S.meds.map((m, i) => {
+      const [h, mi] = m.time.split(':').map(Number);
+      return { id: i + 1, title: '💊 약 먹을 시간', body: m.name, schedule: { on: { hour: h, minute: mi }, allowWhileIdle: true } };
+    }) });
+  } catch (e) {}
+}
+const _save = save;
+save = () => { _save(); schedule(); if (user) { try { localStorage.setItem('med-dirty', '1'); } catch (e) {} queuePush(); } };
+
+// ===== 로그인·동기화 (Supabase) =====
+// 폰에 먼저 저장하고, 로그인하면 서버와 맞춘다. shortcut: 동시에 두 기기에서 고치면 마지막 저장이 이김.
+const cfg = window.MED_CONFIG;
+const sb = (window.supabase && cfg && cfg.url) ? window.supabase.createClient(cfg.url, cfg.key, { auth: { flowType: 'pkce', detectSessionInUrl: true } }) : null;
+let user = null, pushing = false, again = false;
+const $ = id => document.getElementById(id);
+const say = t => { $('acctmsg').textContent = t; };
+const errText = e => /Invalid login/i.test(e.message) ? '이메일이나 비밀번호가 맞지 않아요. 가입 전이면 "처음이면 가입"을 눌러 주세요.'
+  : /already registered|already been registered/i.test(e.message) ? '이미 가입한 이메일이에요. 로그인을 눌러 주세요.'
+  : /Email not confirmed/i.test(e.message) ? '받은 편지함의 확인 메일을 먼저 눌러 주세요.'
+  : /rate limit/i.test(e.message) ? '메일을 너무 자주 보냈어요. 잠시 뒤에 다시 해 주세요.'
+  : /fetch|network/i.test(e.message) ? '인터넷이 연결되어 있지 않아요.' : e.message;
+
+async function fetchAll(table, cols) {
+  let out = [];
+  for (let i = 0; ; i += 1000) {
+    const r = await sb.from(table).select(cols).range(i, i + 999);
+    if (r.error) throw r.error;
+    out = out.concat(r.data);
+    if (r.data.length < 1000) return out;
+  }
+}
+const pullRaw = async () => ({ meds: await fetchAll('meds', 'id,name,time,added'), logs: await fetchAll('logs', 'med_id,day') });
+function fromRemote(r) {
+  const log = {};
+  r.logs.forEach(x => { (log[x.day] = log[x.day] || {})[x.med_id] = true; });
+  return clean({ meds: r.meds.map(m => ({ id: m.id, name: m.name, time: m.time, added: m.added })), log });
+}
+function adoptUuids() { // 예전에 폰에서만 쓰던 약 id를 서버용 id로 바꿈
+  S.meds.forEach(m => {
+    if (isUuid(m.id)) return;
+    const n = uuid();
+    Object.values(S.log).forEach(l => { if (m.id in l) { l[n] = l[m.id]; delete l[m.id]; } });
+    m.id = n;
+  });
+}
+async function push() { // 서버를 폰 기록과 똑같이 맞춤
+  adoptUuids();
+  const r = await pullRaw();
+  const ids = new Set(S.meds.map(m => m.id));
+  if (S.meds.length) { const u = await sb.from('meds').upsert(S.meds.map(m => ({ id: m.id, name: m.name, time: m.time, added: m.added || today() }))); if (u.error) throw u.error; }
+  const gone = r.meds.filter(m => !ids.has(m.id)).map(m => m.id);
+  if (gone.length) { const d = await sb.from('meds').delete().in('id', gone); if (d.error) throw d.error; }
+  const have = new Set(r.logs.map(x => x.med_id + '|' + x.day)), want = new Set();
+  Object.entries(S.log).forEach(([day, l]) => Object.entries(l).forEach(([id, v]) => { if (v && ids.has(id)) want.add(id + '|' + day); }));
+  const add = [...want].filter(k => !have.has(k)).map(k => { const [med_id, day] = k.split('|'); return { med_id, day }; });
+  if (add.length) { const i = await sb.from('logs').insert(add); if (i.error) throw i.error; }
+  for (const k of [...have].filter(k => !want.has(k) && ids.has(k.split('|')[0]))) {
+    const [med_id, day] = k.split('|');
+    const d = await sb.from('logs').delete().eq('med_id', med_id).eq('day', day); if (d.error) throw d.error;
+  }
+  try { localStorage.removeItem('med-dirty'); } catch (e) {}
+}
+async function queuePush() {
+  if (pushing) { again = true; return; }
+  pushing = true;
+  try { do { again = false; await push(); } while (again); say('동기화됨 ✓'); }
+  catch (e) { say('저장은 폰에 되어 있어요. 서버 동기화는 나중에 다시 해요. (' + errText(e) + ')'); }
+  pushing = false;
+}
+async function pull() { // 서버 기록을 폰으로 가져옴 (폰에 못 보낸 변경이 있으면 먼저 보냄)
+  if (localStorage.getItem('med-dirty')) return queuePush();
+  try { S = fromRemote(await pullRaw()); _save(); schedule(); render(); check(); say('동기화됨 ✓'); }
+  catch (e) { say('서버에 연결하지 못했어요. 폰에 저장된 기록을 보여 줘요. (' + errText(e) + ')'); }
+}
+async function mergeLogin() { // 처음 로그인: 폰 기록과 서버 기록을 합침
+  const r = await pullRaw(), remote = fromRemote(r);
+  const key = m => m.name + '|' + m.time, byKey = new Map(remote.meds.map(m => [key(m), m]));
+  const map = {};
+  S.meds.forEach(m => { const hit = byKey.get(key(m)); if (hit) map[m.id] = hit.id; else { remote.meds.push(m); map[m.id] = m.id; } });
+  Object.entries(S.log).forEach(([day, l]) => Object.entries(l).forEach(([id, v]) => { if (v && map[id]) (remote.log[day] = remote.log[day] || {})[map[id]] = true; }));
+  S = remote; _save();
+  await push(); schedule(); render(); check();
+}
+function showUser(u) {
+  user = u; const on = !!u;
+  $('acctout').hidden = on; $('acctin').hidden = !on;
+  $('who').textContent = on ? u.email : '';
+  $('acctsum').textContent = on ? '☁ ' + u.email + ' · 동기화 켜짐' : '☁ 로그인하면 폰을 바꿔도 기록이 남아요';
+}
+if (!sb) { $('acct').hidden = true; } else {
+  const creds = () => ({ email: $('em').value.trim(), password: $('pw').value });
+  $('authform').addEventListener('submit', async e => {
+    e.preventDefault(); say('로그인 중…');
+    const { data, error } = await sb.auth.signInWithPassword(creds());
+    if (error) return say(errText(error));
+    showUser(data.user); $('pw').value = '';
+    try { await mergeLogin(); say('로그인했어요. 기록을 합쳤어요 ✓'); } catch (e2) { say('로그인은 됐지만 동기화가 안 됐어요. (' + errText(e2) + ')'); }
+  });
+  $('signup').addEventListener('click', async () => {
+    const c = creds();
+    if (!$('authform').reportValidity()) return;
+    say('가입 중…');
+    const { data, error } = await sb.auth.signUp(c);
+    if (error) return say(errText(error));
+    if (data.session) { showUser(data.user); $('pw').value = ''; try { await mergeLogin(); say('가입했어요 ✓'); } catch (e2) { say(errText(e2)); } }
+    else say('확인 메일을 보냈어요. 메일의 링크를 누른 뒤 여기서 로그인해 주세요. (스팸함도 확인)');
+  });
+  // 구글 로그인: 웹(아이폰 홈 화면 앱·브라우저)에서만. 안드로이드 앱 안 화면은 구글이 막음.
+  const native = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  if (!native && /^https?:$/.test(location.protocol)) $('google').hidden = false;
+  $('google').addEventListener('click', async () => {
+    try { localStorage.setItem('med-oauth', '1'); } catch (e) {}
+    const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
+    if (error) say(errText(error));
+  });
+  $('syncnow').addEventListener('click', () => { say('동기화 중…'); pull(); });
+  let outAsk = false;
+  $('logout').addEventListener('click', async () => {
+    if (!outAsk) { outAsk = true; $('logout').textContent = '정말? (이 폰의 기록은 지워져요)'; setTimeout(() => { outAsk = false; $('logout').textContent = '로그아웃'; }, 4000); return; }
+    outAsk = false; $('logout').textContent = '로그아웃';
+    try { if (localStorage.getItem('med-dirty')) await push(); } catch (e) { say('아직 서버에 못 보낸 기록이 있어요. 인터넷 연결 후 다시 눌러 주세요.'); return; }
+    await sb.auth.signOut(); showUser(null);
+    S = { meds: [], log: {} }; _save(); schedule(); render(); check(); say('로그아웃했어요.');
+  });
+  sb.auth.getSession().then(async ({ data }) => {
+    if (!data.session) return;
+    showUser(data.session.user);
+    let first = false; try { first = localStorage.getItem('med-oauth') === '1'; localStorage.removeItem('med-oauth'); } catch (e) {}
+    if (first) { try { await mergeLogin(); say('구글로 로그인했어요. 기록을 합쳤어요 ✓'); } catch (e) { say('로그인은 됐지만 동기화가 안 됐어요. (' + errText(e) + ')'); } }
+    else pull();
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && user) pull(); });
+}
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+render(); check(); schedule();
+setInterval(() => { check(); }, 15000);
+// 날짜가 바뀌면 화면 새로 그림
+let lastDay = today();
+setInterval(() => { if (today() !== lastDay) { if (sel === lastDay) sel = today(); lastDay = today(); for (const k in alerted) delete alerted[k]; view = new Date(); view.setDate(1); render(); check(); } }, 30000);
+</script>
+</body>
+</html>
